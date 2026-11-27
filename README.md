@@ -16,6 +16,7 @@ Design and sound prototype. The real plugin (C++ / JUCE) is not built yet.
 - Two oscillators with band-limited hard sync, poly mod, noise, 4x oversampling by default
 - Voice modes: Poly, Mono, Legato, Unison, Stack (2x, 4x, 8x), Chord
 - Analog character: per-voice drift, soft oscillator edges, saturation in the ladder filter
+- 53 demos built from melody grids (lead, pluck, arp, bass, brass, hoover, stab, keys, acid, chords), picked by preset genre
 - Arpeggiator, sequencer, hold, animated cat eyes, live scope, stereo clip meter
 
 ## Rules
