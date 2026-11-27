@@ -1,5 +1,5 @@
 const {PawEngine}=require('../engine.js');const {INIT,FACTORY}=require('../presets.js');
-const fs=require('fs');const DEMOS=JSON.parse(fs.readFileSync('../demos.js','utf8').replace('const DEMOS=','').trim().replace(/;$/,''));
+const fs=require('fs');const DEMOS=JSON.parse(fs.readFileSync(require('path').join(__dirname,'../demos.js'),'utf8').replace('const DEMOS=','').trim().replace(/;$/,''));
 let bad=0,n=0;
 for(const [name,cat,dk,ov,genre] of FACTORY){
   const list=DEMOS[dk]||DEMOS.chords;let idx=genre?list.findIndex(d=>d.g===genre):0;if(idx<0)idx=0;
