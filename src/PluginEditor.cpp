@@ -192,7 +192,9 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     void openBrowser() { openDialog (new BrowserDialog (proc, [this] { repaint(); })); }
     void openDialog (Overlay* d)
     {
-        dialog.reset (d); d->setBounds (0, 0, getWidth(), 720); d->onClose = [this] { juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Content> (this)] { if (safe) { safe->dialog.reset(); safe->repaint(); } }); };
+        dialog.reset (d); d->setBounds (0, 0, getWidth(), 720);
+        juce::Component::SafePointer<Content> safe (this);
+        d->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) { safe->dialog.reset(); safe->repaint(); } }); };
         addAndMakeVisible (d); d->grabKeyboardFocus();
     }
 
