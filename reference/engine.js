@@ -104,7 +104,7 @@ class PawEngine {
       for (const v of this.voices) if (v.on && v.uni && v.key === n && !v.steal) { v.steal = true; v.fadeStep = 1 / (0.003 * this.sr); }
       for (let i = 0; i < U; i++) {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
-        const v = this.startVoice(n, n, vel, x, x, 1 / Math.sqrt(U), true);
+        const v = this.startVoice(n, n, vel, x, this.uniPan(i, U), Math.pow(U, -0.4), true);
         v.uni = U > 1; v.uniRnd = (this.rand() - 0.5) * 0.2; v.cutRnd = x * 0.15;
       }
       this.lastHz = 440 * Math.pow(2, (n - 69) / 12); return;
@@ -113,23 +113,25 @@ class PawEngine {
     for (const m of notes) this.startVoice(m, n, vel, 0, 0, notes.length > 1 ? 0.75 : 1);
     this.lastHz = 440 * Math.pow(2, (notes[0] - 69) / 12);
   }
+  // Voices alternate left and right (like the Cobalt's Width), outer voices widest; the SPREAD knob scales it.
+  uniPan(i, U) { if (U < 2) return 0; const x = i / (U - 1) * 2 - 1; return (i % 2 ? 1 : -1) * (0.5 + 0.5 * Math.abs(x)); }
   // MONO / LEGATO / UNISON: one note at a time. UNISON stacks the Voices knob worth of detuned voices on that one note.
   monoPlay(n, vel, legato) {
     const U = this.P.vmode === 3 ? Math.max(1, Math.min(Math.round(this.P.uniVoices), this.P.poly)) : 1;
-    const g = 1 / Math.sqrt(U);
+    const g = Math.pow(U, -0.4);
     const cur = this.voices.filter(v => v.on && v.mono && !v.steal);
     this.monoKey = n; this.monoVel = vel;
     if (cur.length === U) {
       cur.forEach((v, i) => {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
         if (legato && v.gate) { v.note = n; v.key = n; v.target = n; if (this.P.glide <= 0.001) v.pitch = n; v.age = ++this.age; }
-        else { this.trig(v, n, n, vel, x, x, g, false); v.uni = U > 1; v.mono = true; }
+        else { this.trig(v, n, n, vel, x, this.uniPan(i, U), g, false); v.uni = U > 1; v.mono = true; }
       });
     } else {
       for (const v of cur) { v.steal = true; v.fadeStep = 1 / (0.003 * this.sr); }
       for (let i = 0; i < U; i++) {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
-        const v = this.startVoice(n, n, vel, x, x, g, true);
+        const v = this.startVoice(n, n, vel, x, this.uniPan(i, U), g, true);
         v.uni = U > 1; v.mono = true; v.uniRnd = (this.rand() - 0.5) * 0.2; v.cutRnd = x * 0.15;
       }
     }
@@ -291,7 +293,8 @@ class PawEngine {
       v.dRnd += 0.7 * m / sr * 6.283 * (1 + (vi % 7) * 0.13);
       v.jit = v.jit * 0.97 + (this.rand() - 0.5) * 0.004;
       const drift = S.drift * (0.06 * (Math.sin(v.dRnd) + 0.5 * Math.sin(v.dRnd * 2.31 + vi)) + v.jit);
-      const uniDet = v.uni ? (v.det * S.uniDetune * 0.5 + (v.uniRnd || 0) * S.uniDetune * 0.1) : 0;
+      // stacked voices also wander slowly and independently (a few cents, 0.2 to 0.6 Hz) so the beating keeps moving
+      const uniDet = v.uni ? (v.det * S.uniDetune * 0.5 + (v.uniRnd || 0) * S.uniDetune * 0.1 + (0.02 + 0.06 * S.uniDetune) * (0.65 * Math.sin(v.dRnd * 0.45 + vi * 1.3) + 0.35 * Math.sin(v.dRnd * 0.19 + vi * 2.7))) : 0;
       const base = v.pitch + tune + drift + uniDet + lfoPitch;
       const pAst = base + P.aFreq + 12 * P.aOct + S.aFine + v.tolA * S.drift * 0.05;
       const pBst = (P.bKbd ? base : 24 + tune + lfoPitch) + P.bFreq + 12 * P.bOct + S.bFine + v.tolB * S.drift * 0.05;
@@ -303,6 +306,8 @@ class PawEngine {
       let gl = 1, gr = 1;
       if (v.pan !== 0 && S.uniSpread > 0.001) { const a = (v.pan * S.uniSpread + 1) * 0.785398; gl = Math.cos(a) * 1.4142; gr = Math.sin(a) * 1.4142; stereo = true; }
       const lA = v.lA, lB = v.lB, tA = v.tA, tB = v.tB;
+      const lrv = this.lrv || (this.lrv = new Float64Array(3)), wd = 1.5 + 4 * S.uniDetune;
+      for (let l = 0; l < NL; l++) lrv[l] = lr[l] * exp2(wd * Math.sin(v.dRnd * 0.35 + l * 2.1 + vi * 0.9) / 1200);
       let aPend = v.aPend || 0, lpA = v.lpA || 0, lpB = v.lpB || 0;
       let s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast || 0;
       const tf = 1 + v.tolT * S.drift * 0.08, fAcv = Math.min(1, fAc * tf), fDcv = Math.min(1, fDc * tf), aDcv = Math.min(1, aDc / tf);
@@ -326,7 +331,7 @@ class PawEngine {
           if (bPul) bo += (pb < pwB ? 1 : -1) + blep(pb, dtB) - blep(frac(pb - pwB + 1), dtB);
           if (bTri) { tb = tb * 0.9995 + ((pb < 0.5 ? 1 : -1) + blep(pb, dtB) - blep(frac(pb + 0.5), dtB)) * 4 * dtB; bo += tb; }
           if (NL) for (let l = 0; l < NL; l++) {
-            const dl = Math.min(0.45, dtB * lr[l]); let p = lB[l] + dl; if (p >= 1) p -= 1; lB[l] = p; let w = 0;
+            const dl = Math.min(0.45, dtB * lrv[l]); let p = lB[l] + dl; if (p >= 1) p -= 1; lB[l] = p; let w = 0;
             if (bSaw) w += 2 * p - 1 - blep(p, dl);
             if (bPul) w += (p < pwB ? 1 : -1) + blep(p, dl) - blep(frac(p - pwB + 1), dl);
             if (bTri) { const t = tB[l] * 0.9995 + ((p < 0.5 ? 1 : -1) + blep(p, dl) - blep(frac(p + 0.5), dl)) * 4 * dl; tB[l] = t; w += t; }
@@ -355,7 +360,7 @@ class PawEngine {
           if (NL && !sync) {
             let sumL = 0;
             for (let l = 0; l < NL; l++) {
-              const dl = Math.min(0.45, dtA * lr[l]); let p = lA[l] + dl; if (p >= 1) p -= 1; lA[l] = p; let w = 0;
+              const dl = Math.min(0.45, dtA * lrv[l]); let p = lA[l] + dl; if (p >= 1) p -= 1; lA[l] = p; let w = 0;
               if (aSaw) w += 2 * p - 1 - blep(p, dl);
               if (aPul) w += (p < pwA ? 1 : -1) + blep(p, dl) - blep(frac(p - pwA + 1), dl);
               if (aTri) { const t = tA[l] * 0.9995 + ((p < 0.5 ? 1 : -1) + blep(p, dl) - blep(frac(p + 0.5), dl)) * 4 * dl; tA[l] = t; w += t; }
