@@ -16,7 +16,7 @@ EXTRA = [  # label, kind, x, y (panel space, badge anchor), text
  ('Preset bar', 'k', 562, 38, 'Shows bank, program number, name and category. Click to open the browser: banks A to G, recent sounds, search and category filter. The arrows step to the previous or next sound.'),
  ('ECO 2x / HQ 4x', 'k', 974, 22, 'Oversampling. ECO 2x is light on the CPU, HQ 4x gives the cleanest top end.'),
  ('Settings', 'k', 1117, 39, 'Master tune, velocity sensitivity, tempo for the standalone app, hover help, About and support. Nothing is sent anywhere.'),
- ('SAVE', 'k', 1205, 39, 'Save the current sound into a user bank (B to G, 999 slots each). Asks before overwriting.'),
+ ('SAVE', 'k', 1205, 39, 'Save the current sound into a user bank (B to G; 999 slots in total over the 7 banks). Asks before overwriting.'),
  ('Voice mode', 'k', 24, 313, 'POLY, MONO, LEGATO, UNISON, STACK or CHORD. Stack gives every note its own stack of detuned voices; Chord plays a captured chord from every key.'),
  ('Stack 2x 4x 8x 16x', 'k', 178, 351, 'Quick setting for the Voices knob (and the layers inside each voice). Switches to Stack when pressed.'),
  ('LFO shape', 'k', 293, 213, 'Sine, triangle, saw, ramp, square or random.'),

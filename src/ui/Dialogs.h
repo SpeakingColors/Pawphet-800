@@ -131,8 +131,8 @@ public:
     }
 private:
     PawphetProcessor& proc; std::function<void()> onSaved; juce::TextEditor name, slot; juce::ComboBox cat; juce::Label msg; juce::OwnedArray<Cell> cells; int bank_ = 1; bool confirm = false;
-    int nextFree (int b) const { for (int n = 1; n <= 999; ++n) if (! proc.store.find (b, n)) return n; return 999; }
-    int slotNum() const { return juce::jlimit (1, 999, slot.getText().getIntValue()); }
+    int nextFree (int b) const { for (int n = 1; n <= slotsIn (b); ++n) if (! proc.store.find (b, n)) return n; return slotsIn (b); }
+    int slotNum() const { return juce::jlimit (1, slotsIn (bank_), slot.getText().getIntValue()); }
     void layoutButtons()
     {
         owned.clear(); const int x = panel.getX() + 20, y = panel.getBottom() - 56;

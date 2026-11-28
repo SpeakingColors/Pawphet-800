@@ -8,7 +8,7 @@ This is a test build. The sound was measured offline and compared with a referen
 - Click the preset bar at the top to browse the 55 factory sounds in bank A. The arrows beside it step through sounds.
 - Play a note and move Cutoff and Resonance first. Drag the filter curve on the screen for the same thing.
 - Voice mode STACK makes every note a fat stack of detuned voices; pick 2x, 4x, 8x or 16x under the voice mode buttons. Raise Polyphony (8 to 256 on the oscillator screen) for big chords.
-- Save your own sounds with SAVE into banks B to G (999 slots each). They stay on your computer when you uninstall unless you choose to delete them.
+- Save your own sounds with SAVE into banks B to G (999 slots in total over the 7 banks: 143 each, G has 141). They stay on your computer when you uninstall unless you choose to delete them.
 - Hover over any control for about a second to see what it does.
 
 # Recommendations

@@ -7,6 +7,9 @@
 
 namespace pawphet
 {
+// 999 slots in total over 7 banks: A to F hold 143, G holds 141
+inline int slotsIn (int bank) { return bank < 6 ? 143 : 141; }
+
 struct PresetEntry
 {
     int num = 1; juce::String name, cat, genre;
@@ -80,7 +83,7 @@ private:
         for (auto& x : *v.getArray())
         {
             if (! x.isObject()) continue;
-            PresetEntry e; e.num = juce::jlimit (1, 999, (int) x["num"]); e.name = x["name"].toString().substring (0, 24); e.cat = x["cat"].toString(); e.genre = x["genre"].toString();
+            PresetEntry e; e.num = juce::jlimit (1, slotsIn (b), (int) x["num"]); e.name = x["name"].toString().substring (0, 24); e.cat = x["cat"].toString(); e.genre = x["genre"].toString();
             if (auto* o = x["p"].getDynamicObject())
                 for (auto& pr : o->getProperties())
                 {

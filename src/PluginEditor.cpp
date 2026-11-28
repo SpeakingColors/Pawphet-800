@@ -157,13 +157,13 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         if (k == "REC")
         {
             if (proc.cur.bank == 0) { toast ("Bank A is factory: press BANK for B to G"); return; }
-            const int num = entry.isNotEmpty() ? entry.getIntValue() : proc.cur.num; proc.saveUserPreset (proc.cur.bank, juce::jlimit (1, 999, num), proc.cur.name.isEmpty() ? "User " + juce::String (num) : proc.cur.name, proc.cur.cat);
+            const int num = entry.isNotEmpty() ? entry.getIntValue() : proc.cur.num; proc.saveUserPreset (proc.cur.bank, juce::jlimit (1, slotsIn (proc.cur.bank), num), proc.cur.name.isEmpty() ? "User " + juce::String (num) : proc.cur.name, proc.cur.cat);
             entry.clear(); toast ("Saved"); repaint(); return;
         }
         entry += k; if (entry.length() >= 3)
         {
             const int n = entry.getIntValue(); entry.clear();
-            if (n >= 1 && n <= 999) { if (! proc.loadPreset (proc.cur.bank, n)) toast ("Slot " + juce::String (n).paddedLeft ('0', 3) + " is empty in bank " + juce::String::charToString (bankLetters[proc.cur.bank])); }
+            if (n >= 1 && n <= slotsIn (proc.cur.bank)) { if (! proc.loadPreset (proc.cur.bank, n)) toast ("Slot " + juce::String (n).paddedLeft ('0', 3) + " is empty in bank " + juce::String::charToString (bankLetters[proc.cur.bank])); }
         }
         repaint();
     }
