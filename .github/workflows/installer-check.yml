@@ -1,0 +1,22 @@
+# Fast check (about 2 minutes) that the Windows installer script compiles, before the long full build.
+name: installer-check
+on:
+  push:
+    paths: ['packaging/**', '.github/workflows/installer-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inno:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compile the installer script with dummy files
+        run: |
+          mkdir -p stage/vst3 && echo x > stage/vst3/dummy.txt && echo x > stage/Pawphet-800.exe && echo x > stage/Pawphet-800-manual.pdf
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || { choco install innosetup -y --no-progress; }
+          "$iscc" "//DName=Pawphet-800" "//DProduct=Pawphet-800" "//DVersion=0.0.1" packaging/windows.iss

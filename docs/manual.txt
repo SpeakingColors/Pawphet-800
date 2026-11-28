@@ -1,0 +1,27 @@
+# Intro
+Pawphet-800 is a free and open source polyphonic analog style synthesizer in the spirit of the classic six to eight voice poly synths with poly mod: two oscillators per voice, a four pole 24 dB ladder filter, two envelopes, an LFO and Poly Mod, where the filter envelope and Oscillator B bend Oscillator A and the filter for sync sweeps, FM bells and metallic tones. On top of that it has voice modes (Poly, Mono, Legato, Unison, Stack, Chord), up to 4 oscillator layers per voice, an arpeggiator, a step sequencer, 7 preset banks and up to 256 voices.
+It is built to sound smooth and silky: band-limited oscillators, an oversampled filter, smoothed knobs and soft voice stealing, so nothing clicks or sounds digital. It collects nothing and never connects to the internet.
+This is a test build. The sound was measured offline and compared with a reference engine, but it has not been tuned by ear yet.
+
+# Quick start
+- Install with the installer for your system (see the Install page), then load Pawphet-800 as an instrument in your DAW, or open the standalone app.
+- Click the preset bar at the top to browse the 55 factory sounds in bank A. The arrows beside it step through sounds.
+- Play a note and move Cutoff and Resonance first. Drag the filter curve on the screen for the same thing.
+- Voice mode STACK makes every note a fat stack of detuned voices; pick 2x, 4x, 8x or 16x under the voice mode buttons. Raise Polyphony (8 to 256 on the oscillator screen) for big chords.
+- Save your own sounds with SAVE into banks B to G (999 slots each). They stay on your computer when you uninstall unless you choose to delete them.
+- Hover over any control for about a second to see what it does.
+
+# Recommendations
+- Use HQ 4x for the cleanest top end and ECO 2x when the CPU is busy.
+- A Stack of 8 uses 8 voices per note. With Polyphony at 32 you get 4 notes; raise Polyphony to 128 or 256 for full chords.
+- Poly Mod: raise FILT ENV and turn on FREQ A for sync sweeps and zaps; raise OSC B and turn on FREQ A for FM bells.
+- Presets are small text files, so you can back them up or share them: see the folder on the Install page.
+
+# Under the hood
+- Oscillators are band-limited (PolyBLEP) and the engine runs at 2x or 4x oversampling with a Kaiser FIR decimation filter.
+- The filter is a four pole 24 dB per octave zero delay feedback ladder.
+- Knobs are smoothed over 10 ms, stolen voices fade in 3 ms and new notes ramp in over about 2.8 ms, which is what keeps it click free.
+- A smooth knee soft clipper sits at the output and stays idle at normal levels. The meter shows peak level in dB.
+- Polyphony 8 to 256 voices. A Stack takes several voices per note out of the same pool.
+- The sound engine is the same code as the browser preview, checked against a reference render (the difference is about 146 dB below the signal).
+- Not implemented yet: pitch bend and mod wheel, MIDI learn, microtuning. The plugin does not report latency to the host.

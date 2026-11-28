@@ -1,0 +1,830 @@
+{
+ "panels": [
+  {
+   "key": "header",
+   "title": "Header and presets",
+   "box": [
+    0,
+    0,
+    1460,
+    92
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "Preset bar",
+     "x": 562,
+     "y": 38,
+     "tip": "Shows bank, program number, name and category. Click to open the browser: banks A to G, recent sounds, search and category filter. The arrows step to the previous or next sound.",
+     "rng": "",
+     "dflt": "",
+     "tag": "1"
+    },
+    {
+     "kind": "k",
+     "label": "ECO 2x / HQ 4x",
+     "x": 974,
+     "y": 22,
+     "tip": "Oversampling. ECO 2x is light on the CPU, HQ 4x gives the cleanest top end.",
+     "rng": "",
+     "dflt": "",
+     "tag": "2"
+    },
+    {
+     "kind": "k",
+     "label": "Settings",
+     "x": 1117,
+     "y": 39,
+     "tip": "Master tune, velocity sensitivity, tempo for the standalone app, hover help, About and support. Nothing is sent anywhere.",
+     "rng": "",
+     "dflt": "",
+     "tag": "3"
+    },
+    {
+     "kind": "k",
+     "label": "SAVE",
+     "x": 1205,
+     "y": 39,
+     "tip": "Save the current sound into a user bank (B to G, 999 slots each). Asks before overwriting.",
+     "rng": "",
+     "dflt": "",
+     "tag": "4"
+    }
+   ]
+  },
+  {
+   "key": "polymod",
+   "title": "Poly Mod, destination and voice mode",
+   "box": [
+    14,
+    104,
+    180,
+    262
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "FILT ENV",
+     "x": 60,
+     "y": 160,
+     "tip": "Poly Mod: Filter Env amount. How far the filter envelope bends the destinations below (Osc A pitch and/or the filter). Great for sync sweeps and zaps.",
+     "rng": "0% to 100%",
+     "dflt": "0%",
+     "tag": "5"
+    },
+    {
+     "kind": "k",
+     "label": "OSC B",
+     "x": 148,
+     "y": 160,
+     "tip": "Poly Mod: Osc B amount. Osc B modulates Osc A pitch (FM bells, metallic tones) and/or the filter at audio rate.",
+     "rng": "0% to 100%",
+     "dflt": "0%",
+     "tag": "6"
+    },
+    {
+     "kind": "k",
+     "label": "FREQ A",
+     "x": 60,
+     "y": 248,
+     "tip": "Poly Mod to Osc A pitch.",
+     "rng": "on or off",
+     "dflt": "on",
+     "tag": "7"
+    },
+    {
+     "kind": "k",
+     "label": "FILTER",
+     "x": 148,
+     "y": 248,
+     "tip": "Poly Mod to the filter cutoff.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "8"
+    },
+    {
+     "kind": "k",
+     "label": "Voice mode",
+     "x": 24,
+     "y": 313,
+     "tip": "POLY, MONO, LEGATO, UNISON, STACK or CHORD. Stack gives every note its own stack of detuned voices; Chord plays a captured chord from every key.",
+     "rng": "",
+     "dflt": "",
+     "tag": "9"
+    },
+    {
+     "kind": "k",
+     "label": "Stack 2x 4x 8x 16x",
+     "x": 178,
+     "y": 351,
+     "tip": "Quick setting for the Voices knob (and the layers inside each voice). Switches to Stack when pressed.",
+     "rng": "",
+     "dflt": "",
+     "tag": "10"
+    }
+   ]
+  },
+  {
+   "key": "lfo",
+   "title": "LFO",
+   "box": [
+    204,
+    104,
+    180,
+    262
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "FREQ",
+     "x": 250,
+     "y": 160,
+     "tip": "LFO rate. Free in Hz, or tempo divisions when the LFO mode is Sync.",
+     "rng": "0.05 Hz to 30.00 Hz",
+     "dflt": "0.50 Hz",
+     "tag": "11"
+    },
+    {
+     "kind": "k",
+     "label": "AMOUNT",
+     "x": 338,
+     "y": 160,
+     "tip": "LFO amount. Depth to the destinations lit below: pitch (up to 2 semitones), pulse width, filter (up to 3 octaves).",
+     "rng": "0% to 100%",
+     "dflt": "0%",
+     "tag": "12"
+    },
+    {
+     "kind": "k",
+     "label": "LFO shape",
+     "x": 293,
+     "y": 213,
+     "tip": "Sine, triangle, saw, ramp, square or random.",
+     "rng": "",
+     "dflt": "",
+     "tag": "13"
+    },
+    {
+     "kind": "k",
+     "label": "FREQ",
+     "x": 232,
+     "y": 280,
+     "tip": "LFO to pitch of both oscillators (vibrato).",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "14"
+    },
+    {
+     "kind": "k",
+     "label": "PW",
+     "x": 292,
+     "y": 280,
+     "tip": "LFO to pulse width of both oscillators.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "15"
+    },
+    {
+     "kind": "k",
+     "label": "FILTER",
+     "x": 352,
+     "y": 280,
+     "tip": "LFO to filter cutoff.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "16"
+    },
+    {
+     "kind": "k",
+     "label": "LFO mode",
+     "x": 379,
+     "y": 332,
+     "tip": "FREE runs in Hz, SYNC follows the tempo, RETRIG restarts the LFO with every note.",
+     "rng": "",
+     "dflt": "",
+     "tag": "17"
+    }
+   ]
+  },
+  {
+   "key": "perform",
+   "title": "Perform: program, glide, stack, arp",
+   "box": [
+    14,
+    386,
+    370,
+    300
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "Program display",
+     "x": 34,
+     "y": 414,
+     "tip": "Tap the top half for the next sound, the bottom half for the previous one.",
+     "rng": "",
+     "dflt": "",
+     "tag": "18"
+    },
+    {
+     "kind": "k",
+     "label": "Keypad",
+     "x": 370,
+     "y": 401,
+     "tip": "Type a 3-digit program number. BANK switches A to G. REC saves the current sound to the typed number in a user bank.",
+     "rng": "",
+     "dflt": "",
+     "tag": "19"
+    },
+    {
+     "kind": "k",
+     "label": "GLIDE",
+     "x": 56,
+     "y": 544,
+     "tip": "Glide. Notes slide in pitch to the next note. Off at zero.",
+     "rng": "off to 2.50 s",
+     "dflt": "off",
+     "tag": "20"
+    },
+    {
+     "kind": "k",
+     "label": "DRIFT",
+     "x": 128,
+     "y": 544,
+     "tip": "Drift. Each voice wanders a few cents on its own, like analog oscillators, so chords breathe.",
+     "rng": "0.0 ct to 6.0 ct",
+     "dflt": "1.8 ct",
+     "tag": "21"
+    },
+    {
+     "kind": "k",
+     "label": "VOICES",
+     "x": 190,
+     "y": 537,
+     "tip": "Stack and unison voices. How many detuned voices play on each note in STACK mode, or on the one note in UNISON mode.",
+     "rng": "1 to 16",
+     "dflt": "6",
+     "tag": "22"
+    },
+    {
+     "kind": "k",
+     "label": "LAYERS",
+     "x": 242,
+     "y": 537,
+     "tip": "Oscillator layers. Stacks extra detuned copies of both oscillators inside every voice, like the Cobalt spread oscillators. 1 is off. At 4 each voice runs 8 oscillators. Works in every voice mode and glides in without clicks. With Sync on, Osc A is not layered. DETUNE sets how far apart the copies are.",
+     "rng": "off to 4 osc",
+     "dflt": "off",
+     "tag": "23"
+    },
+    {
+     "kind": "k",
+     "label": "DETUNE",
+     "x": 294,
+     "y": 537,
+     "tip": "Detune. Spreads the stacked voices and the oscillator layers in pitch, with a touch of analog randomness. Outer stacked voices reach the value shown.",
+     "rng": "\u00b10 ct to \u00b150 ct",
+     "dflt": "\u00b116 ct",
+     "tag": "24"
+    },
+    {
+     "kind": "k",
+     "label": "SPREAD",
+     "x": 346,
+     "y": 537,
+     "tip": "Unison spread. Stereo width of the stacked voices. Voices alternate left and right, the outer ones widest.",
+     "rng": "0% to 100%",
+     "dflt": "70%",
+     "tag": "25"
+    },
+    {
+     "kind": "k",
+     "label": "ARP",
+     "x": 52,
+     "y": 614,
+     "tip": "Arpeggiator. Hold notes and they play in turn. Click the words below to change mode, rate, octaves and gate.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "26"
+    },
+    {
+     "kind": "k",
+     "label": "SEQ",
+     "x": 108,
+     "y": 614,
+     "tip": "Sequencer. Plays the recorded steps in 1/16 notes; hold a key to transpose it.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "27"
+    },
+    {
+     "kind": "k",
+     "label": "HOLD",
+     "x": 164,
+     "y": 614,
+     "tip": "Hold. Notes keep playing after you let go. Turn off to release.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "28"
+    },
+    {
+     "kind": "k",
+     "label": "RECORD",
+     "x": 220,
+     "y": 614,
+     "tip": "Record sequencer steps: turn on, play notes one by one, turn off, then press SEQ.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "29"
+    },
+    {
+     "kind": "k",
+     "label": "+OCT",
+     "x": 276,
+     "y": 614,
+     "tip": "Octave layer. Swaps one oscillator layer for a copy one octave up. Needs LAYERS 2 or more.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "30"
+    },
+    {
+     "kind": "k",
+     "label": "SUB",
+     "x": 332,
+     "y": 614,
+     "tip": "Sub layer. Swaps one oscillator layer for a copy one octave down. Needs LAYERS 2 or more.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "31"
+    },
+    {
+     "kind": "k",
+     "label": "Arp settings",
+     "x": 20,
+     "y": 664,
+     "tip": "Click the words to cycle mode (up, down, up and down, random), rate (1/4 to 1/32), octaves (1 to 3) and gate (25 to 100 percent).",
+     "rng": "",
+     "dflt": "",
+     "tag": "32"
+    }
+   ]
+  },
+  {
+   "key": "scope",
+   "title": "Oscillator screen and polyphony",
+   "box": [
+    396,
+    100,
+    624,
+    270
+   ],
+   "items": [
+    {
+     "kind": "d",
+     "label": "Scope",
+     "x": 406,
+     "y": 110,
+     "tip": "Live output locked to the note so it stands still, the played pitch, and a row of voice lights with the voice count.",
+     "rng": "",
+     "dflt": "",
+     "tag": "A"
+    },
+    {
+     "kind": "k",
+     "label": "Polyphony",
+     "x": 708,
+     "y": 148,
+     "tip": "How many voices can sound at once: 8, 16, 32, 64, 128 or 256. A stack of 8 uses 8 voices per note.",
+     "rng": "",
+     "dflt": "",
+     "tag": "33"
+    }
+   ]
+  },
+  {
+   "key": "osca",
+   "title": "Oscillator A",
+   "box": [
+    396,
+    386,
+    236,
+    300
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "FREQUENCY",
+     "x": 452,
+     "y": 450,
+     "tip": "Osc A frequency. Semitone steps, up to two octaves either way.",
+     "rng": "-24 st to +24 st",
+     "dflt": "0 st",
+     "tag": "34"
+    },
+    {
+     "kind": "k",
+     "label": "PULSE W",
+     "x": 578,
+     "y": 450,
+     "tip": "Osc A pulse width. 50% is square; narrower is thinner and nasal.",
+     "rng": "5% to 95%",
+     "dflt": "50%",
+     "tag": "35"
+    },
+    {
+     "kind": "k",
+     "label": "SAW",
+     "x": 440,
+     "y": 540,
+     "tip": "Osc A saw. Mix any waves together.",
+     "rng": "on or off",
+     "dflt": "on",
+     "tag": "36"
+    },
+    {
+     "kind": "k",
+     "label": "TRI",
+     "x": 494,
+     "y": 540,
+     "tip": "Osc A triangle.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "37"
+    },
+    {
+     "kind": "k",
+     "label": "PULSE",
+     "x": 548,
+     "y": 540,
+     "tip": "Osc A pulse. Width set by PULSE W.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "38"
+    },
+    {
+     "kind": "k",
+     "label": "SYNC",
+     "x": 602,
+     "y": 540,
+     "tip": "Hard sync. Osc A restarts with every Osc B cycle. Raise Osc A frequency or use Poly Mod Filter Env for the classic sync sweep. The restart is band-limited so it stays smooth.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "39"
+    },
+    {
+     "kind": "k",
+     "label": "OCTAVE",
+     "x": 452,
+     "y": 630,
+     "tip": "Osc A octave. 32' to 2', like organ footage.",
+     "rng": "32' to 2'",
+     "dflt": "8'",
+     "tag": "40"
+    },
+    {
+     "kind": "k",
+     "label": "FINE",
+     "x": 578,
+     "y": 630,
+     "tip": "Osc A fine tune. Plus or minus 50 cents.",
+     "rng": "-50 ct to +50 ct",
+     "dflt": "+0 ct",
+     "tag": "41"
+    }
+   ]
+  },
+  {
+   "key": "oscb",
+   "title": "Oscillator B",
+   "box": [
+    642,
+    386,
+    236,
+    300
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "FREQUENCY",
+     "x": 698,
+     "y": 450,
+     "tip": "Osc B frequency. Semitone steps. With KBD off it becomes a fixed low tone, handy as a Poly Mod source.",
+     "rng": "-24 st to +24 st",
+     "dflt": "0 st",
+     "tag": "42"
+    },
+    {
+     "kind": "k",
+     "label": "PULSE W",
+     "x": 824,
+     "y": 450,
+     "tip": "Osc B pulse width. 50% is square.",
+     "rng": "5% to 95%",
+     "dflt": "50%",
+     "tag": "43"
+    },
+    {
+     "kind": "k",
+     "label": "SAW",
+     "x": 686,
+     "y": 540,
+     "tip": "Osc B saw.",
+     "rng": "on or off",
+     "dflt": "on",
+     "tag": "44"
+    },
+    {
+     "kind": "k",
+     "label": "TRI",
+     "x": 740,
+     "y": 540,
+     "tip": "Osc B triangle.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "45"
+    },
+    {
+     "kind": "k",
+     "label": "PULSE",
+     "x": 794,
+     "y": 540,
+     "tip": "Osc B pulse.",
+     "rng": "on or off",
+     "dflt": "off",
+     "tag": "46"
+    },
+    {
+     "kind": "k",
+     "label": "KBD",
+     "x": 848,
+     "y": 540,
+     "tip": "Osc B keyboard tracking. Off: Osc B holds a fixed low pitch, set by its FREQUENCY, for Poly Mod effects.",
+     "rng": "on or off",
+     "dflt": "on",
+     "tag": "47"
+    },
+    {
+     "kind": "k",
+     "label": "FINE",
+     "x": 698,
+     "y": 630,
+     "tip": "Osc B fine tune. A few cents against Osc A makes the classic warm beating.",
+     "rng": "-50 ct to +50 ct",
+     "dflt": "+7 ct",
+     "tag": "48"
+    },
+    {
+     "kind": "k",
+     "label": "OCTAVE",
+     "x": 824,
+     "y": 630,
+     "tip": "Osc B octave. 32' to 2'.",
+     "rng": "32' to 2'",
+     "dflt": "8'",
+     "tag": "49"
+    }
+   ]
+  },
+  {
+   "key": "mixer",
+   "title": "Mixer",
+   "box": [
+    888,
+    386,
+    132,
+    300
+   ],
+   "items": [
+    {
+     "kind": "k",
+     "label": "OSC A",
+     "x": 954,
+     "y": 444,
+     "tip": "Osc A level into the filter.",
+     "rng": "0% to 100%",
+     "dflt": "70%",
+     "tag": "50"
+    },
+    {
+     "kind": "k",
+     "label": "OSC B",
+     "x": 954,
+     "y": 538,
+     "tip": "Osc B level into the filter.",
+     "rng": "0% to 100%",
+     "dflt": "50%",
+     "tag": "51"
+    },
+    {
+     "kind": "k",
+     "label": "NOISE",
+     "x": 954,
+     "y": 626,
+     "tip": "Noise level into the filter. Our extra; great for breath, wind and risers.",
+     "rng": "0% to 100%",
+     "dflt": "0%",
+     "tag": "52"
+    }
+   ]
+  },
+  {
+   "key": "filter",
+   "title": "Filter",
+   "box": [
+    1032,
+    100,
+    334,
+    270
+   ],
+   "items": [
+    {
+     "kind": "d",
+     "label": "Filter curve",
+     "x": 1048,
+     "y": 116,
+     "tip": "The real 24 dB per octave ladder response. Yellow dashed line: cutoff. Drag sideways for cutoff, up and down for resonance.",
+     "rng": "",
+     "dflt": "",
+     "tag": "B"
+    },
+    {
+     "kind": "k",
+     "label": "CUTOFF",
+     "x": 1092,
+     "y": 296,
+     "tip": "Cutoff. The 24 dB per octave ladder filter. Drag the curve above too.",
+     "rng": "20 Hz to 20.00 kHz",
+     "dflt": "2.52 kHz",
+     "tag": "53"
+    },
+    {
+     "kind": "k",
+     "label": "RESONANCE",
+     "x": 1186,
+     "y": 290,
+     "tip": "Resonance. Peak at the cutoff; near the top it sings on its own as a clean sine. Bass is compensated so it does not vanish.",
+     "rng": "0% to 100%",
+     "dflt": "20%",
+     "tag": "54"
+    },
+    {
+     "kind": "k",
+     "label": "ENV AMT",
+     "x": 1260,
+     "y": 290,
+     "tip": "Filter envelope amount. Positive opens the filter with the envelope, negative closes it. Up to 6 octaves.",
+     "rng": "-100% to +100%",
+     "dflt": "+30%",
+     "tag": "55"
+    },
+    {
+     "kind": "k",
+     "label": "KBD",
+     "x": 1330,
+     "y": 290,
+     "tip": "Keyboard tracking. Higher notes open the filter more. Off, half or full.",
+     "rng": "OFF to FULL",
+     "dflt": "HALF",
+     "tag": "56"
+    }
+   ]
+  },
+  {
+   "key": "envs",
+   "title": "Envelopes",
+   "box": [
+    1032,
+    386,
+    334,
+    300
+   ],
+   "items": [
+    {
+     "kind": "d",
+     "label": "Envelope screen",
+     "x": 1042,
+     "y": 396,
+     "tip": "Pick FILTER ENV (amber) or AMP ENV (lavender) in the top right, then drag the dots: attack peak, decay and sustain point, release end.",
+     "rng": "",
+     "dflt": "",
+     "tag": "C"
+    },
+    {
+     "kind": "k",
+     "label": "ATTACK",
+     "x": 1074,
+     "y": 528,
+     "tip": "Filter attack.",
+     "rng": "1 ms to 10.0 s",
+     "dflt": "1 ms",
+     "tag": "57"
+    },
+    {
+     "kind": "k",
+     "label": "DECAY",
+     "x": 1154,
+     "y": 528,
+     "tip": "Filter decay.",
+     "rng": "1 ms to 10.0 s",
+     "dflt": "436 ms",
+     "tag": "58"
+    },
+    {
+     "kind": "k",
+     "label": "SUSTAIN",
+     "x": 1234,
+     "y": 528,
+     "tip": "Filter sustain.",
+     "rng": "0% to 100%",
+     "dflt": "40%",
+     "tag": "59"
+    },
+    {
+     "kind": "k",
+     "label": "RELEASE",
+     "x": 1314,
+     "y": 528,
+     "tip": "Filter release.",
+     "rng": "1 ms to 10.0 s",
+     "dflt": "436 ms",
+     "tag": "60"
+    },
+    {
+     "kind": "k",
+     "label": "ATTACK",
+     "x": 1074,
+     "y": 630,
+     "tip": "Amp attack. Never faster than 1 ms, so notes never click.",
+     "rng": "1 ms to 10.0 s",
+     "dflt": "1 ms",
+     "tag": "61"
+    },
+    {
+     "kind": "k",
+     "label": "DECAY",
+     "x": 1154,
+     "y": 630,
+     "tip": "Amp decay.",
+     "rng": "1 ms to 10.0 s",
+     "dflt": "436 ms",
+     "tag": "62"
+    },
+    {
+     "kind": "k",
+     "label": "SUSTAIN",
+     "x": 1234,
+     "y": 630,
+     "tip": "Amp sustain.",
+     "rng": "0% to 100%",
+     "dflt": "80%",
+     "tag": "63"
+    },
+    {
+     "kind": "k",
+     "label": "RELEASE",
+     "x": 1314,
+     "y": 630,
+     "tip": "Amp release.",
+     "rng": "3 ms to 10.0 s",
+     "dflt": "300 ms",
+     "tag": "64"
+    }
+   ]
+  },
+  {
+   "key": "out",
+   "title": "Output",
+   "box": [
+    1376,
+    104,
+    72,
+    582
+   ],
+   "items": [
+    {
+     "kind": "d",
+     "label": "Output meter",
+     "x": 1428,
+     "y": 128,
+     "tip": "Left and right peak meter in dB with peak hold. The pink lights show clipping; click to reset them and the max readout.",
+     "rng": "",
+     "dflt": "",
+     "tag": "D"
+    },
+    {
+     "kind": "k",
+     "label": "VOLUME",
+     "x": 1412,
+     "y": 632,
+     "tip": "Volume. Clean output level. The meter shows the result; the CLIP lights glow when a side goes over 0 dB.",
+     "rng": "-inf to +3.1 dB",
+     "dflt": "-3.1 dB",
+     "tag": "65"
+    }
+   ]
+  }
+ ],
+ "size": [
+  3200,
+  1440
+ ]
+}

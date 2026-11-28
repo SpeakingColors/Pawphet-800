@@ -766,7 +766,9 @@ S.tips=store.get('tips');if(S.tips===null)S.tips=true;
 S.eyes=store.get('eyes');if(S.eyes===null)S.eyes=true;
 
 // ================= knob =================
+window.LAYOUT=window.LAYOUT||[];
 function knob(x,y,size,id,label,col,bi){
+ window.LAYOUT.push({t:'k',x,y,size,id,label,col,bi:!!bi});
  const d=el('div',`left:${x-size/2-14}px;top:${y-size/2-10}px;width:${size+28}px`);d.className='k';
  const W=size+28,H=size+20;const c=el('canvas','',null,d);const g=hiDPI(c,W,H);
  el('div',`color:${col}`,label,d).className='l';const vt=el('div','','',d);vt.className='v';
@@ -780,11 +782,11 @@ function knob(x,y,size,id,label,col,bi){
  tip(d,()=>PD[id][4]+'<br><span style="color:#6CC9F5">Drag up or down, Shift for fine, double click to reset.</span>');
  knobs[id]=k;k.draw();return k;}
 // ================= button =================
-function btn(x,y,label,col,get,toggle,tipHtml){const d=el('div',`left:${x-23}px;top:${y}px`);d.className='b';
+function btn(x,y,label,col,get,toggle,tipHtml){window.LAYOUT.push({t:'b',x,y,label,col,tip:tipHtml||''});const d=el('div',`left:${x-23}px;top:${y}px`);d.className='b';
  const led=el('div','','',d);led.className='led';el('div','','',d).className='key';const lb=el('div',`color:${col}`,label,d);lb.className='l';
  const b={draw(){const on=get();led.style.background=on?`radial-gradient(circle at 40% 35%,#fff,${col} 45%,${col})`:'#2a1a22';led.style.boxShadow=on?`0 0 8px 2px ${col}aa,0 0 18px ${col}55`:'inset 0 1px 1px rgba(0,0,0,.8)';},lb};
  d.addEventListener('click',()=>{startAudio();toggle();});if(tipHtml)tip(d,tipHtml);b.draw();return b;}
-function pbtn(x,y,label,col,id,tipHtml){const b=btn(x,y,label,col,()=>!!S[id],()=>setParam(id,S[id]?0:1),tipHtml);(btns[id]=btns[id]||[]).push(b);return b;}
+function pbtn(x,y,label,col,id,tipHtml){const b=btn(x,y,label,col,()=>!!S[id],()=>setParam(id,S[id]?0:1),tipHtml);window.LAYOUT[window.LAYOUT.length-1].id=id;(btns[id]=btns[id]||[]).push(b);return b;}
 function sec(x,y,w,h,title,col){const s=el('div',`left:${x}px;top:${y}px;width:${w}px;height:${h}px`);s.className='sec';if(title)el('h3',`color:${col}`,title,s);s.style.boxShadow=`inset 0 1px 0 rgba(255,255,255,.04), inset 0 -2px 0 ${col}22`;return s}
 let toastT=null;const TO=el('div','','',P);TO.id='toast';
 function toast(t){TO.textContent=t;TO.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>TO.style.display='none',1800);}
@@ -900,14 +902,14 @@ el('div','position:absolute;left:142px;top:411px;font-size:9px;color:#FF7BB1;poi
 el('div','position:absolute;left:32px;top:474px;font-size:8.5px;font-weight:900;letter-spacing:.22em;color:#FF7BB1','PROGRAM <span style="color:#CD92FE">· 999 SLOTS</span>');
 const KP=el('div','position:absolute;left:176px;top:404px;width:192px;display:grid;grid-template-columns:repeat(3,58px);gap:5px 8px');
 ['1','2','3','4','5','6','7','8','9','REC','0','BANK'].forEach(k=>{const d=el('div',`color:${k.length>1?'#FF7BB1':'#CD92FE'}`,k,KP);d.className='pad';d.addEventListener('click',()=>keypad(k));});
-tip(KP,'<b>Keypad.</b> Type a 3-digit program number to load it. BANK switches A to D (A is factory). REC saves the current sound to the typed number in a user bank.');
+tip(KP,'<b>Keypad.</b> Type a 3-digit program number to load it. BANK switches A to G (A is factory). REC saves the current sound to the typed number in a user bank.');
 let entryT=null;
 function keypad(k){startAudio();
- if(k==='BANK'){cur.bank=(cur.bank+1)%4;updatePB();toast('Bank '+'ABCD'[cur.bank]);return;}
- if(k==='REC'){const num=+(entry||cur.num);if(cur.bank===0){toast('Bank A is factory: press BANK for B to D');return;}saveTo(cur.bank,num,cur.name||'User '+num);entry='';drawLED(pad3(cur.num));return;}
+ if(k==='BANK'){cur.bank=(cur.bank+1)%7;updatePB();toast('Bank '+'ABCDEFG'[cur.bank]);return;}
+ if(k==='REC'){const num=+(entry||cur.num);if(cur.bank===0){toast('Bank A is factory: press BANK for B to G');return;}saveTo(cur.bank,num,cur.name||'User '+num);entry='';drawLED(pad3(cur.num));return;}
  entry=(entry+k).slice(-3);drawLED(entry.padStart(3,'·'));clearTimeout(entryT);
  if(entry.length===3)go();else entryT=setTimeout(go,900);
- function go(){const n=+entry;entry='';if(!loadSlot(cur.bank,n))toast('Slot '+'ABCD'[cur.bank]+pad3(n)+' is empty');else toast('Loaded '+'ABCD'[cur.bank]+pad3(n)+'  '+cur.name);drawLED(pad3(cur.num));}}
+ function go(){const n=+entry;entry='';if(!loadSlot(cur.bank,n))toast('Slot '+'ABCDEFG'[cur.bank]+pad3(n)+' is empty');else toast('Loaded '+'ABCDEFG'[cur.bank]+pad3(n)+'  '+cur.name);drawLED(pad3(cur.num));}}
 knob(56,544,40,'glide','GLIDE',C.purple);knob(128,544,40,'drift','DRIFT',C.purple);
 el('div','position:absolute;left:160px;top:502px;width:216px;height:86px;border-radius:8px;border:1px solid #FF138355;background:#FF13830a');
 el('div','position:absolute;left:170px;top:495px;padding:0 5px;background:#141217;font-size:8.5px;font-weight:900;letter-spacing:.2em;color:#FF1383','STACK / UNISON');
@@ -1120,8 +1122,8 @@ function eyes(now){if(!S.eyes){EYES.forEach(e=>{e.lid.setAttribute('transform','
   e.lid.setAttribute('transform',`scale(1 ${sy})`);e.pup.setAttribute('transform',`translate(${dx} ${dy}) scale(${1+lv*1.6} 1)`);});}
 
 // ================= presets =================
-const BANKS=[FACTORY.map(([name,cat,demo,ov,genre],i)=>({num:i+1,name,cat,demo,genre:genre||'',p:Object.assign({},INIT,ov)})),[],[],[]];
-const userB=store.get('banks');if(userB)for(let b=1;b<4;b++)if(userB[b])BANKS[b]=userB[b];
+const BANKS=[FACTORY.map(([name,cat,demo,ov,genre],i)=>({num:i+1,name,cat,demo,genre:genre||'',p:Object.assign({},INIT,ov)})),[],[],[],[],[],[]];
+const userB=store.get('banks');if(userB)for(let b=1;b<7;b++)if(userB[b])BANKS[b]=userB[b];
 const cur={bank:0,num:1,name:'',cat:'',demo:'chords'};
 let history=store.get('history')||[];
 const pad3=n=>String(n).padStart(3,'0');
@@ -1130,15 +1132,15 @@ function applyPreset(pr){for(const k in INIT){S[k]=pr.p[k]!==undefined?pr.p[k]:I
  for(const id in knobs)knobs[id].draw();for(const id in btns)btns[id].forEach(b=>b.draw());uniB.draw();drawVM();drawLM();listeners.forEach(f=>f('*'));}
 function loadSlot(b,num){const pr=BANKS[b].find(x=>x.num===num);if(!pr)return false;applyPreset(pr);Object.assign(cur,{bank:b,num,name:pr.name,cat:pr.cat,genre:pr.genre||'',demo:pr.demo||'chords'});
  history=[{b,num,name:pr.name},...history.filter(h=>!(h.b===b&&h.num===num))].slice(0,8);store.set('history',history);updatePB();drawLED(pad3(num));selDemo(cur.demo,cur.genre);if(demoOn)startDemo();return true;}
-function updatePB(){document.getElementById('pBank').textContent='BANK '+'ABCD'[cur.bank];document.getElementById('pNum').textContent=pad3(cur.num);document.getElementById('pName').textContent=cur.name.toUpperCase();document.getElementById('pCat').textContent=cur.genre||cur.cat;selDemo(cur.demo,true);}
+function updatePB(){document.getElementById('pBank').textContent='BANK '+'ABCDEFG'[cur.bank];document.getElementById('pNum').textContent=pad3(cur.num);document.getElementById('pName').textContent=cur.name.toUpperCase();document.getElementById('pCat').textContent=cur.genre||cur.cat;selDemo(cur.demo,true);}
 function step(d){const list=BANKS[cur.bank].slice().sort((a,b)=>a.num-b.num);if(!list.length)return;let i=list.findIndex(x=>x.num===cur.num);i=(i+d+list.length)%list.length;loadSlot(cur.bank,list[i].num);}
 document.getElementById('pPrev').addEventListener('click',()=>step(-1));document.getElementById('pNext').addEventListener('click',()=>step(1));
 document.getElementById('pBank').addEventListener('click',()=>openBrowser());document.getElementById('pNum').addEventListener('click',()=>openBrowser());document.getElementById('pNum').style.cursor='pointer';document.getElementById('pName').addEventListener('click',()=>openBrowser());
 function snapshot(){const p={};for(const k in INIT)p[k]=S[k];p.trim=S.trim;return p;}
 function saveTo(b,num,name,force){const ex=BANKS[b].find(x=>x.num===num);
- if(ex&&!force){confirmDlg(`Overwrite ${'ABCD'[b]}${pad3(num)} "${ex.name}"?`,()=>saveTo(b,num,name,true));return;}
+ if(ex&&!force){confirmDlg(`Overwrite ${'ABCDEFG'[b]}${pad3(num)} "${ex.name}"?`,()=>saveTo(b,num,name,true));return;}
  const pr={num,name,cat:cur.cat||'USER',demo:cur.demo,p:snapshot()};BANKS[b]=BANKS[b].filter(x=>x.num!==num).concat([pr]);store.set('banks',BANKS);
- Object.assign(cur,{bank:b,num,name});updatePB();drawLED(pad3(num));toast('Saved to '+'ABCD'[b]+pad3(num));}
+ Object.assign(cur,{bank:b,num,name});updatePB();drawLED(pad3(num));toast('Saved to '+'ABCDEFG'[b]+pad3(num));}
 
 // ================= dialogs =================
 const OV=el('div','','',P);OV.className='overlay';
@@ -1154,7 +1156,7 @@ function openBrowser(){bFilter.bank=cur.bank;const d=openOV(`<h4>PRESETS</h4>
   <div style="font-size:10px;font-weight:900;letter-spacing:.2em;color:#02EBBA;margin:14px 0 8px">HISTORY</div><div id="bh" style="font-size:12px;line-height:1.9"></div></div>
  <div style="flex:1"><input class="txt" id="bq" placeholder="Search by name" value=""><div id="bc" style="margin:10px 0 0"></div><div id="bg" style="margin:0 0 4px"></div><div class="plist" id="bl"></div></div></div>`,300,120,860);
  const q=d.querySelector('#bq');q.value=bFilter.q;q.addEventListener('input',()=>{bFilter.q=q.value;fill();});fill();
- function fill(){d.querySelector('#bb').innerHTML='ABCD'.split('').map((b,i)=>`<span class="chip ${bFilter.bank===i?'on':''}" data-b="${i}">${b}${i?' USER':' FACTORY'}</span>`).join('');
+ function fill(){d.querySelector('#bb').innerHTML='ABCDEFG'.split('').map((b,i)=>`<span class="chip ${bFilter.bank===i?'on':''}" data-b="${i}">${b}${i?' USER':' FACTORY'}</span>`).join('');
   d.querySelectorAll('[data-b]').forEach(c=>c.addEventListener('click',()=>{bFilter.bank=+c.dataset.b;fill();}));
   const cats=['ALL',...new Set(BANKS[bFilter.bank].map(p=>p.cat))];
   d.querySelector('#bc').innerHTML=cats.map(c=>`<span class="chip ${bFilter.cat===c?'on':''}" data-c="${c}">${c}</span>`).join('');
@@ -1165,11 +1167,11 @@ function openBrowser(){bFilter.bank=cur.bank;const d=openOV(`<h4>PRESETS</h4>
   const list=BANKS[bFilter.bank].filter(p=>(bFilter.cat==='ALL'||p.cat===bFilter.cat)&&(bFilter.genre==='ALL'||p.genre===bFilter.genre)&&p.name.toLowerCase().includes(bFilter.q.toLowerCase())).sort((a,b)=>a.num-b.num);
   const bl=d.querySelector('#bl');bl.innerHTML=list.length?list.map(p=>`<div class="pitem ${cur.bank===bFilter.bank&&cur.num===p.num?'cur':''}" data-n="${p.num}"><span class="n">${pad3(p.num)}</span><span class="nm"></span><span class="c">${p.genre?p.genre+' · ':''}${p.cat}</span></div>`).join(''):'<div style="color:#6CC9F5;font-size:13px;padding:10px">'+(bFilter.bank?'Empty user bank. Use SAVE to store your sounds here.':'Nothing matches.')+'</div>';
   bl.querySelectorAll('.pitem').forEach((it,i)=>{it.querySelector('.nm').textContent=list[i].name;it.addEventListener('click',()=>{loadSlot(bFilter.bank,+it.dataset.n);fill();});});
-  d.querySelector('#bh').innerHTML=history.length?history.map((h,i)=>`<div class="cy" data-h="${i}" style="border:0;color:#BDF9EB">${'ABCD'[h.b]}${pad3(h.num)} <span></span></div>`).join(''):'<span style="color:#6b6680">Nothing yet</span>';
+  d.querySelector('#bh').innerHTML=history.length?history.map((h,i)=>`<div class="cy" data-h="${i}" style="border:0;color:#BDF9EB">${'ABCDEFG'[h.b]}${pad3(h.num)} <span></span></div>`).join(''):'<span style="color:#6b6680">Nothing yet</span>';
   d.querySelectorAll('[data-h]').forEach(e=>{const h=history[+e.dataset.h];e.querySelector('span').textContent=h.name;e.addEventListener('click',()=>{loadSlot(h.b,h.num);fill();});});}}
 SAVE.addEventListener('click',()=>{const b=cur.bank||1,free=(()=>{for(let n=1;n<=999;n++)if(!BANKS[b].find(x=>x.num===n))return n;return 1;})();const num=cur.bank?cur.num:free;
  const d=openOV(`<h4>SAVE SOUND</h4><div class="row"><label>NAME</label><input class="txt" id="sn" maxlength="22"></div>
- <div class="row"><label>BANK</label><span class="seg" id="sb">${[1,2,3].map(i=>`<span data-b="${i}" class="${i===b?'on':''}">${'ABCD'[i]}</span>`).join('')}</span></div>
+ <div class="row"><label>BANK</label><span class="seg" id="sb">${[1,2,3,4,5,6].map(i=>`<span data-b="${i}" class="${i===b?'on':''}">${'ABCDEFG'[i]}</span>`).join('')}</span></div>
  <div class="row"><label>SLOT</label><input class="txt" id="ss" style="width:90px" inputmode="numeric" value="${num}"></div>
  <div class="row"><label>CATEGORY</label><span class="seg" id="sc">${['PADS','KEYS','LEAD','BASS','PLUCK','BRASS','FX'].map(c=>`<span data-c="${c}" class="${c===cur.cat?'on':''}">${c}</span>`).join('')}</span></div>
  <div style="margin-top:14px"><span class="btn" id="sv">SAVE</span><span class="btn alt" id="sx">CANCEL</span></div>`,420,140,620);
@@ -1226,6 +1228,7 @@ addEventListener('keydown',e=>{if(e.repeat||e.target.tagName==='INPUT')return;co
 addEventListener('keyup',e=>{const i=KMAP.indexOf(e.key.toLowerCase());if(i>=0)noteOff(12*octave+i);});
 
 // ================= layout scale =================
+window.__EXP={PD,VMT,C};
 function fit(){const w=Math.min(innerWidth,1600);const s=w/1600;SY.style.transform=`scale(${s})`;const wr=document.getElementById('wrap');wr.style.width=(1600*s)+'px';wr.style.height=(720*s)+'px';buildKB();}
 addEventListener('resize',fit);fit();
 

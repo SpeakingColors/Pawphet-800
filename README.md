@@ -1,26 +1,34 @@
 # Pawphet-800
 
-Free, open source, cat-themed polyphonic analog-style synth (VST3), in the spirit of the Pro-800 / Prophet-600. Part of the Studio 87 cat plugin suite.
+Free, open source, cat-themed polyphonic analog-style synth (VST3 and standalone) in the spirit of the Pro-800 and Prophet-600 poly synths. Part of the Studio 87 cat plugin suite.
 
-![design](docs/design.png)
+![Pawphet-800](docs/screenshot.png)
 
-## Status
-Design and sound prototype. The real plugin (C++ / JUCE) is not built yet.
-- `mockup/`: interactive single-file mockup (open in a browser; audio is the reference engine).
-- `reference/engine.js`: the reference sound engine the C++ core must match.
-- `reference/presets.js`: 55 factory presets, leveled to peak at -6 dBFS.
-- `reference/tests/`: level, aliasing, sync and voice-mode tests (`node reference/tests/modetest.js`).
+## Download
+See the [Releases](https://github.com/SpeakingColors/Pawphet-800/releases) page: one zip with the Windows installer, the macOS installer, Linux packages, the PDF manual and install steps. Everything works offline. Releases are test builds until they are checked on real machines.
 
-## Features (mockup v1.3)
-- 8 to 256 voices (default 32), 999 program slots
-- Two oscillators with band-limited hard sync, poly mod, noise, 4x oversampling by default
-- Voice modes: Poly, Mono, Legato, Unison, Stack (2x, 4x, 8x), Chord
-- Oscillator layers: up to 4 detuned or octave copies of each oscillator in every voice (8 oscillators per voice), switched live without clicks
-- Analog character: per-voice drift, soft oscillator edges, saturation in the ladder filter
-- 53 demos built from melody grids (lead, pluck, arp, bass, brass, hoover, stab, keys, acid, chords), picked by preset genre
-- Arpeggiator, sequencer, hold, animated cat eyes, live scope, stereo clip meter
+## Features
+- 8 to 256 voices (default 32), two oscillators per voice with band-limited hard sync, Poly Mod, noise, 2x or 4x oversampling
+- 24 dB ladder filter, two envelopes, LFO (6 shapes, free, sync or retrigger)
+- Voice modes: Poly, Mono, Legato, Unison, Stack (2x to 16x) and Chord
+- Up to 4 oscillator layers per voice, octave and sub layers, per-voice drift
+- Arpeggiator, step sequencer, hold
+- 7 preset banks: A has 55 factory sounds, B to G are yours (999 slots each). Search and browse by category.
+- Resizable window, hover help on every control, stereo output meter in dB
+
+## Folders
+- `src/`, `include/pawphet/`: the plugin (JUCE) and the sound engine (plain C++17)
+- `reference/`: the browser reference engine and its tests, `tools/parity.js` compares the C++ engine with it
+- `mockup/`: the interactive single-file mockup (open in a browser)
+- `docs/`: screenshot, manual text, interface tour pictures, web page
+- `packaging/`, `.github/workflows/`: installers and the release build
+
+## Build
+`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build` (JUCE is fetched by CMake). Offline engine tools build without JUCE.
+
+## Honest status
+Nothing here has been judged by ear in a DAW yet; the numbers come from offline tests. The installers have not been tried on real machines. Pitch bend and mod wheel are not in yet.
 
 ## Rules
-No telemetry or data collection, ever. Offline installers only.
-
-Nothing here has been judged by ear in a DAW yet; numbers are from offline tests.
+No telemetry or data collection, ever. Offline installers only. Licence: AGPL-3.0-or-later. Not affiliated with any synth maker; the names of classic synths only describe the style.
+Support the project: [ko-fi.com/studio87](https://ko-fi.com/studio87).
