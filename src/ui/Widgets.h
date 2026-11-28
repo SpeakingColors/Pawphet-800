@@ -54,7 +54,8 @@ public:
           att (p, [this] (float v) { value = v; repaint(); })
     {
         const int s = d.size;
-        setBounds ((int) d.x - s / 2 - 14, (int) d.y - s / 2 - 10, s + 28, s + 20 + 26);
+        lyRel = d.ly >= 0 ? d.ly - 2 - ((int) d.y - s / 2 - 10) : s + 18;
+        setBounds ((int) d.x - s / 2 - 14, (int) d.y - s / 2 - 10, s + 28, std::max (s + 20 + 26, lyRel + 26));
         setTip (*this, juce::String (d.tip) + "\nDrag up or down, Shift for fine, double click to reset.");
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         att.sendInitialUpdate();
@@ -86,8 +87,8 @@ public:
         g.setColour (c.withAlpha (.3f)); g.drawLine (cx + std::cos (ang) * R * .38f, cy + std::sin (ang) * R * .38f, cx + std::cos (ang) * R * .95f, cy + std::sin (ang) * R * .95f, lw + 3);
         juce::Path line; line.startNewSubPath (cx + std::cos (ang) * R * .38f, cy + std::sin (ang) * R * .38f); line.lineTo (cx + std::cos (ang) * R * .95f, cy + std::sin (ang) * R * .95f);
         g.setColour (c); g.strokePath (line, juce::PathStrokeType (lw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (c); g.setFont (bold (8.5f)); g.drawText (def.label, 0, (int) H - 2, (int) W, 11, juce::Justification::centred, false);
-        g.setColour (col::ice); g.setFont (juce::FontOptions (9.f, juce::Font::bold)); g.drawText (fmtValue (def.id, value, lfoMode()), 0, (int) H + 9, (int) W, 11, juce::Justification::centred, false);
+        g.setColour (c); g.setFont (bold (8.5f)); g.drawText (def.label, 0, lyRel, (int) W, 11, juce::Justification::centred, false);
+        g.setColour (col::ice); g.setFont (juce::FontOptions (9.f, juce::Font::bold)); g.drawText (fmtValue (def.id, value, lfoMode()), 0, lyRel + 11, (int) W, 11, juce::Justification::centred, false);
     }
     void mouseDown (const juce::MouseEvent& e) override { startNorm = norm(); att.beginGesture(); e.source.enableUnboundedMouseMovement (true); }
     void mouseDrag (const juce::MouseEvent& e) override
@@ -105,7 +106,7 @@ public:
     void refreshText() { repaint(); }
 private:
     juce::RangedAudioParameter& param; const layout::Knob& def; std::function<int()> lfoMode;
-    float value = 0, startNorm = 0; juce::ParameterAttachment att;
+    float value = 0, startNorm = 0; int lyRel = 0; juce::ParameterAttachment att;
 };
 
 // ---- LED button bound to a bool parameter (or a custom getter/toggle) ----

@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "ui/FxPresets.h"
 
 namespace pawphet
 {
@@ -7,7 +8,7 @@ using namespace ui;
 
 struct PawphetEditor::Content : juce::Component, private juce::Timer
 {
-    PawphetProcessor& proc; PawphetEditor& ed; juce::Image skin;
+    PawphetProcessor& proc; PawphetEditor& ed; juce::Image skin, skinFx; int page = 0, fxIdx = 0; std::vector<juce::Component*> fxComps;
     juce::OwnedArray<Knob> knobsC; juce::OwnedArray<LedButton> leds; juce::OwnedArray<Cell> cells;
     std::unique_ptr<ScopeScreen> scope; std::unique_ptr<FilterScreen> filt; std::unique_ptr<EnvScreen> env; std::unique_ptr<MeterPanel> meter;
     std::unique_ptr<Overlay> dialog; catui::RenderGate gate { *this };
@@ -20,10 +21,11 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     Content (PawphetProcessor& p, PawphetEditor& e, bool sa) : proc (p), ed (e), standalone (sa)
     {
         skin = juce::ImageCache::getFromMemory (BinaryData::skin_png, BinaryData::skin_pngSize);
+        skinFx = juce::ImageCache::getFromMemory (BinaryData::skin_fx_png, BinaryData::skin_fx_pngSize);
         auto lfoMode = [this] { return (int) proc.getParamEngineValue ("lfoMode"); };
         for (const auto& d : layout::knobs)
         {
-            auto* k = new Knob (*proc.apvts.getParameter (d.id), d, lfoMode); k->setTopLeftPosition (k->getX() + px, k->getY()); knobsC.add (k); addAndMakeVisible (k);
+            auto* k = new Knob (*proc.apvts.getParameter (d.id), d, lfoMode); k->setTopLeftPosition (k->getX() + px, k->getY()); knobsC.add (k); addAndMakeVisible (k); if (d.fx) fxComps.push_back (k);
         }
         for (const auto& d : layout::btns)
         {
@@ -33,6 +35,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
             auto* b = new LedButton (d, get, tog); b->setTopLeftPosition (b->getX() + px, b->getY()); leds.add (b); addAndMakeVisible (b);
         }
         buildVoiceControls(); buildLfo(); buildArp(); buildProgram(); buildHeader();
+        const size_t fxStart = cells.size();
         scope = std::make_unique<ScopeScreen> (proc); scope->setBounds (px + 396, 100, 624, 270); addAndMakeVisible (*scope); buildPoly();
         filt = std::make_unique<FilterScreen> (proc); filt->setBounds (px + 1032, 100, 334, 126); addAndMakeVisible (*filt);
         env = std::make_unique<EnvScreen> (proc); env->setBounds (px + 1032, 386, 334, 84); addAndMakeVisible (*env);
@@ -42,6 +45,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
             kb = std::make_unique<juce::MidiKeyboardComponent> (proc.keyState, juce::MidiKeyboardComponent::horizontalKeyboard);
             kb->setAvailableRange (24, 108); kb->setKeyWidth (1460.f / 49.f); kb->setBounds (px, 724, 1460, 70); addAndMakeVisible (*kb);
         }
+        buildFx (fxStart);
         addMouseListener (this, true);
         gate.onFrame = [this] { frame(); }; gate.start (30);
     }
@@ -189,6 +193,54 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         cell ({ 1132, 24, 34, 30 }, [] { return juce::String::fromUTF8 ("\xE2\x9A\x99"); }, [] { return false; }, [this] { openDialog (new SettingsDialog (proc, [this] { repaint(); })); }, "Settings, about and support.", 14.f);
         cell ({ 1174, 24, 62, 30 }, [] { return juce::String ("SAVE"); }, [] { return false; }, [this] { openDialog (new SaveDialog (proc, [this] { repaint(); })); }, "Save this sound into a user bank (B to G).", 10.f)->offCol = col::pink;
     }
+    void applyFx (int i)
+    {
+        fxIdx = (i + fxpresets::count) % fxpresets::count; const auto& pr = fxpresets::list[fxIdx];
+        int n; const auto* t = paramTable (n);
+        for (const char* key : fxpresets::keys)
+        {
+            double v = 0; for (int k = 0; k < n; ++k) if (! std::strcmp (t[k].id, key)) v = t[k].def;
+            for (int j = 0; j < pr.n; ++j) if (! std::strcmp (pr.kv[j].id, key)) v = pr.kv[j].v;
+            set (key, v);
+        }
+        repaint();
+    }
+    void setPage (int p)
+    {
+        page = p;
+        for (auto* c : getChildren())
+        {
+            if (std::find (fxComps.begin(), fxComps.end(), c) != fxComps.end()) { c->setVisible (p == 1); continue; }
+            const auto r = c->getBounds().translated (-px, 0);
+            if (r.getCentreX() > 14 && r.getCentreX() < 1366 && r.getCentreY() > 100 && r.getCentreY() < 690) c->setVisible (p == 0);
+        }
+        repaint();
+    }
+    void buildFx (size_t)
+    {
+        auto fxCell = [this] (juce::Rectangle<int> r, std::function<juce::String()> t, std::function<bool()> on, std::function<void()> click, const juce::String& tip, float fh, bool plate)
+        { auto* c = cell (r, std::move (t), std::move (on), std::move (click), tip, fh, plate); fxComps.push_back (c); return c; };
+        auto* tS = cell ({ 880, 70, 70, 20 }, [] { return juce::String ("SOUND"); }, [this] { return page == 0; }, [this] { setPage (0); }, "Sound page: oscillators, filter, envelopes, voices.", 8.f);
+        auto* tF = cell ({ 956, 70, 70, 20 }, [] { return juce::String ("FX"); }, [this] { return page == 1; }, [this] { setPage (1); }, "FX page: drive, chorus, delay, reverb, OTT and the limiter.", 8.f);
+        tS->onCol = col::orange; tF->onCol = col::pink;
+        auto nm = fxCell ({ 300, 112, 330, 28 }, [this] { const auto& p = fxpresets::list[fxIdx]; return juce::String (p.name) + "  " + p.cat + "  " + juce::String (fxIdx + 1) + "/" + juce::String (fxpresets::count); }, [] { return false; }, {}, "FX preset. Sets only the effects, not the sound. Saved with the sound when you press SAVE.", 11.f, false);
+        nm->offCol = col::ice;
+        fxCell ({ 252, 112, 44, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x97\x80"); }, [] { return false; }, [this] { applyFx (fxIdx - 1); }, "Previous FX preset.", 12.f, false);
+        fxCell ({ 634, 112, 44, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB6"); }, [] { return false; }, [this] { applyFx (fxIdx + 1); }, "Next FX preset.", 12.f, false);
+        static const char* dv[] = { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2" };
+        for (int i = 0; i < 6; ++i)
+        { auto* c = fxCell ({ 398 + i * 42, 372, 38, 26 }, [i] { return juce::String (dv[i]); }, [this, i] { return (int) std::round (get ("dlyDiv")) == i; }, [this, i] { set ("dlyDiv", i); }, "Delay time in note lengths of the host tempo. Ping-pong echoes.", 8.f, true); c->onCol = col::orange; }
+        fxCell ({ 880, 366, 110, 20 }, [this] { return juce::String (0.4 + 7 * std::pow (get ("revSize"), 1.7), 1) + " s"; }, [] { return false; }, {}, {}, 12.f, false)->offCol = col::ice;
+        static const char* cn[] = { "DRIVE", "CHORUS", "DELAY", "REVERB", "OTT", "LIMITER" }; static const char* ci[] = { "drive", "choMix", "dlyMix", "revMix", "ottAmt", nullptr };
+        static const juce::uint32 cc[] = { 0xffFF7BB1, 0xff2DE0C0, 0xffFFA600, 0xffFF1383, 0xffFFD400, 0xff2DE0C0 };
+        for (int i = 0; i < 6; ++i)
+        {
+            const char* id = ci[i];
+            auto* c = fxCell ({ 74 + i * 205, 612, 140, 44 }, [i] { return juce::String (cn[i]); }, [this, id] { return id == nullptr || get (id) > 0.001; }, {}, "Signal chain. Lit stages are active.", 10.f, true); c->onCol = juce::Colour (cc[i]);
+            if (i < 5) fxCell ({ 218 + i * 205, 612, 56, 44 }, [] { return juce::String::fromUTF8 ("\xE2\x86\x92"); }, [] { return false; }, {}, {}, 14.f, false);
+        }
+        setPage (0);
+    }
     void openBrowser() { openDialog (new BrowserDialog (proc, [this] { repaint(); })); }
     void openDialog (Overlay* d)
     {
@@ -231,7 +283,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     // ---------- painting ----------
     void paint (juce::Graphics& g) override
     {
-        g.drawImage (skin, 0, 0, 1600, 720, 0, 0, skin.getWidth(), skin.getHeight());
+        { const auto& im = page == 1 ? skinFx : skin; g.drawImage (im, 0, 0, 1600, 720, 0, 0, im.getWidth(), im.getHeight()); }
         if (standalone) { g.setColour (juce::Colour (0xff0b0a0e)); g.fillRect (px, 720, 1460, 80); }
         if (toastUntil > 0) { g.setColour (col::ice); g.setFont (bold (10.f)); g.drawText (toastText, px + 396, 8, 700, 14, juce::Justification::left, false); }
     }

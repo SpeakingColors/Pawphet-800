@@ -3,6 +3,7 @@
 // exponential analog-style envelopes, 10 ms parameter smoothing, 3 ms steal fades, 2.8 ms onset ramp,
 // Kaiser FIR decimation, smooth-knee safety clip.
 #pragma once
+#include "Fx.h"
 #include "Params.h"
 #include <algorithm>
 #include <cmath>
@@ -67,7 +68,7 @@ public:
 
     void reset (double sampleRate)
     {
-        sr = sampleRate; P = Params(); S = Params();
+        sr = sampleRate; P = Params(); S = Params(); fx.reset (sampleRate);
         voices.assign (maxPool, Voice());
         for (auto& v : voices) { v.pA = rand(); v.pB = rand(); }
         held.clear(); latched.clear(); monoKey = -1; monoVel = 0.85; chord = { 0, 3, 7, 10 }; age = 0;
@@ -120,6 +121,7 @@ public:
     void setChord (const std::vector<int>& iv) { chord = iv; }
     void panic() { held.clear(); latched.clear(); allOff (true); }
     void setSeqSteps (const std::vector<int>& s) { seqSteps = s; }
+    int latencySamples() const { return fx.latency(); }
     double scopeHz() const
     {
         double lo = 999;
@@ -140,11 +142,12 @@ public:
     double peakL = 0, peakR = 0, clipL = 0, clipR = 0;
     int os = 4;
     double sr = 44100;
+    Fx fx; double fxL[16] = {}, fxR[16] = {};
 
 private:
     static bool isSmooth (const char* k)
     {
-        static const char* keys[] = { "pmFenv","pmOscB","lfoAmt","aPW","bPW","mixA","mixB","mixN","cutoff","res","envAmt","kbd","volume","uniDetune","uniSpread","drift","aFine","bFine" };
+        static const char* keys[] = { "pmFenv","pmOscB","lfoAmt","aPW","bPW","mixA","mixB","mixN","cutoff","res","envAmt","kbd","volume","uniDetune","uniSpread","drift","aFine","bFine","pwmA","pwmB" };
         for (auto* s : keys) if (! std::strcmp (s, k)) return true;
         return false;
     }
@@ -350,7 +353,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
     s.aPW += (p.aPW - s.aPW) * sm; s.bPW += (p.bPW - s.bPW) * sm; s.mixA += (p.mixA - s.mixA) * sm; s.mixB += (p.mixB - s.mixB) * sm;
     s.mixN += (p.mixN - s.mixN) * sm; s.cutoff += (p.cutoff - s.cutoff) * sm; s.res += (p.res - s.res) * sm; s.envAmt += (p.envAmt - s.envAmt) * sm;
     s.kbd += (p.kbd - s.kbd) * sm; s.volume += (p.volume - s.volume) * sm; s.uniDetune += (p.uniDetune - s.uniDetune) * sm;
-    s.uniSpread += (p.uniSpread - s.uniSpread) * sm; s.drift += (p.drift - s.drift) * sm; s.aFine += (p.aFine - s.aFine) * sm; s.bFine += (p.bFine - s.bFine) * sm;
+    s.uniSpread += (p.uniSpread - s.uniSpread) * sm; s.drift += (p.drift - s.drift) * sm; s.aFine += (p.aFine - s.aFine) * sm; s.bFine += (p.bFine - s.bFine) * sm; s.pwmA += (p.pwmA - s.pwmA) * sm; s.pwmB += (p.pwmB - s.pwmB) * sm;
 
     static const double lfoDiv[] = { 4, 2, 1, 0.5, 0.25, 0.125 };
     const double lfoInc = ((int) p.lfoMode == 1 ? (p.bpm / 60) / lfoDiv[std::min (5, (int) std::floor (p.lfoRate * 6))] : lfoHz()) / sr_;
@@ -419,7 +422,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
         const double pBst = (p.bKbd != 0 ? base : 24 + tune + lfoPitch) + p.bFreq + 12 * p.bOct + s.bFine + v.tolB * s.drift * 0.05;
         const double fA0 = 440 * exp2f_ ((pAst - 69) / 12) / fsOS;
         const double dtB = std::min (0.45, 440 * exp2f_ ((pBst - 69) / 12) / fsOS);
-        const double pwA = std::min (0.95, std::max (0.05, s.aPW + lfoPW)), pwB = std::min (0.95, std::max (0.05, s.bPW + lfoPW));
+        const double pwA = std::min (0.95, std::max (0.05, s.aPW + lfoPW + s.pwmA * 0.42 * lfoSmooth)), pwB = std::min (0.95, std::max (0.05, s.bPW + lfoPW + s.pwmB * 0.42 * lfoSmooth));
         const double kt = s.kbd * (v.pitch - 60);
         const double ampBase = (1 - velS + velS * v.vel) * v.g * 0.42;
         double gl = 1, gr = 1;
@@ -549,7 +552,12 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
         else { for (int t = 0; t < N; ++t) yl += fir[t] * bufL[b0 + t]; yr = yl; }
         const double dl = yl - dcxL + 0.9995 * dcL; dcxL = yl; dcL = dl;
         const double dr = yr - dcxR + 0.9995 * dcR; dcxR = yr; dcR = dr;
-        const double ol = dl * mg, orr = dr * mg, al = std::fabs (ol), ar = std::fabs (orr);
+        fxL[i] = dl * mg; fxR[i] = dr * mg;
+    }
+    fx.run (fxL, fxR, m, S, P.bpm);
+    for (int i = 0; i < m; ++i)
+    {
+        const double ol = fxL[i], orr = fxR[i], al = std::fabs (ol), ar = std::fabs (orr);
         if (al > pkL) pkL = al; if (ar > pkR) pkR = ar;
         if (al > 1) clipL = 1; if (ar > 1) clipR = 1;
         L[i0 + i] = (float) softClip (ol); R[i0 + i] = (float) softClip (orr);

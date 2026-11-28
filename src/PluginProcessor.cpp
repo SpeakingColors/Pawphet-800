@@ -23,7 +23,7 @@ bool PawphetProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void PawphetProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    sr = sampleRate; this->sampleRate = sampleRate; engine.reset (sampleRate); std::fill (last.begin(), last.end(), std::nan (""));
+    sr = sampleRate; this->sampleRate = sampleRate; engine.reset (sampleRate); setLatencySamples (engine.latencySamples()); std::fill (last.begin(), last.end(), std::nan (""));
     mono.setSize (2, std::max (samplesPerBlock, 512));
     keyState.reset();
 }

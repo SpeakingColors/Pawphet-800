@@ -1458,6 +1458,7 @@ const tabF=el('div','position:absolute;left:956px;top:70px;width:70px;height:20p
 function showPage(p){page=p;fxPage.style.display=p==='fx'?'block':'none';
  for(const [t,k,c] of [[tabS,'sound',C.orange],[tabF,'fx',C.pink]]){const on=p===k;t.style.color=on?c:'#6b6680';t.style.border=`1px solid ${on?c:'#2a2430'}`;t.style.background=on?c+'22':'transparent';}drawChain();}
 tabS.addEventListener('click',()=>showPage('sound'));tabF.addEventListener('click',()=>showPage('fx'));
+window.FXPS=FXPS;window.FXK=FXK;window.__showPage=showPage;[fxNm,fxPrev,fxNext,revT,chain,tabS,tabF,...dchips].forEach(e=>e.classList.add('dyn'));
 tip(tabS,'<b>Sound page.</b> Oscillators, filter, envelopes, voices.');tip(tabF,'<b>FX page.</b> Drive, chorus, delay, reverb, OTT and the limiter.');showPage('sound');
 
 // ================= test bar: demos, keyboard =================

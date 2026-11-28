@@ -8,6 +8,7 @@ This is a test build. The sound was measured offline and compared with a referen
 - Click the preset bar at the top to browse the 55 factory sounds in bank A. The arrows beside it step through sounds.
 - Play a note and move Cutoff and Resonance first. Drag the filter curve on the screen for the same thing.
 - Voice mode STACK makes every note a fat stack of detuned voices; pick 2x, 4x, 8x or 16x under the voice mode buttons. Raise Polyphony (8 to 256 on the oscillator screen) for big chords.
+- The FX tab opens the effects page: DRIVE, CHORUS, DELAY (tempo synced, ping-pong), REVERB, OTT and an always-on LIMITER (ceiling -0.3 dB, 1.5 ms lookahead; the plugin reports that small delay to the host). Pick one of 17 FX presets with the arrows. Effects are saved with each sound. PWM next to Pulse W sweeps the pulse width with the LFO.
 - Save your own sounds with SAVE into banks B to G (999 slots in total over the 7 banks: 143 each, G has 141). They stay on your computer when you uninstall unless you choose to delete them.
 - Hover over any control for about a second to see what it does.
 

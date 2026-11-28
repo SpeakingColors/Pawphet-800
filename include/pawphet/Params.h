@@ -13,6 +13,8 @@
   X(mixA,0.62) X(mixB,0.5) X(mixN,0) \
   X(cutoff,0.58) X(res,0.3) X(envAmt,0.36) X(kbd,0.5) \
   X(fA,0.3) X(fD,0.52) X(fS,0.35) X(fR,0.5) X(aA,0.18) X(aD,0.45) X(aS,0.75) X(aR,0.58) \
+  X(pwmA,0) X(pwmB,0) \
+  X(drive,0) X(choMix,0) X(choRate,0.35) X(choDepth,0.5) X(dlyMix,0) X(dlyDiv,1) X(dlyFb,0.35) X(dlyTone,0.6) X(revMix,0) X(revSize,0.55) X(revDamp,0.4) X(revPre,0.1) X(revLow,0.3) X(ottAmt,0) \
   X(volume,0.7) X(trim,0) X(poly,32) X(tune,0) X(velSens,0.55) X(os,4)
 
 namespace pawphet

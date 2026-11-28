@@ -43,6 +43,7 @@ inline Spec specFor (const ParamInfo& pi)
         {"aSaw","Osc A Saw"}, {"aTri","Osc A Triangle"}, {"aPulse","Osc A Pulse"}, {"sync","Hard Sync"}, {"bSaw","Osc B Saw"}, {"bTri","Osc B Triangle"}, {"bPulse","Osc B Pulse"},
         {"bKbd","Osc B Keyboard"}, {"arp","Arpeggiator"}, {"seq","Sequencer"}, {"hold","Hold"}, {"layerOct","Octave Layer"}, {"layerSub","Sub Layer"} };
     for (const auto& b : bools) if (! std::strcmp (b.id, id)) return { id, b.name, Kind::Bool, 0, 1, d };
+    if (! std::strcmp (id, "dlyDiv"))   return { id, "Delay Time", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "vmode"))    return { id, "Voice Mode", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "lfoShape")) return { id, "LFO Shape", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "lfoMode"))  return { id, "LFO Mode", Kind::Int, 0, 2, d };

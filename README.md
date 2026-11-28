@@ -13,6 +13,8 @@ See the [Releases](https://github.com/SpeakingColors/Pawphet-800/releases) page:
 - Voice modes: Poly, Mono, Legato, Unison, Stack (2x to 16x) and Chord
 - Up to 4 oscillator layers per voice, octave and sub layers, per-voice drift
 - Arpeggiator, step sequencer, hold
+- FX page: drive, chorus, tempo-synced ping-pong delay, reverb, OTT and an always-on lookahead limiter (-0.3 dB ceiling), with 17 FX presets. Effects are saved with each sound. Values are starting points, not tuned by ear yet.
+- Pulse width mod (LFO) knobs on both oscillators.
 - 7 preset banks: A has 55 factory sounds, B to G are yours; 999 slots in total over the 7 banks. Search and browse by category.
 - Resizable window, hover help on every control, stereo output meter in dB
 
