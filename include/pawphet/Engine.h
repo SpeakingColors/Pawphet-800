@@ -36,6 +36,8 @@ inline double sat (double x)
     if (x > 3) return 1; if (x < -3) return -1;
     return x * (27 + x * x) / (27 + 9 * x * x);
 }
+// master: 0.7 = -3.1 dB (presets are levelled there); above 0.7 the range goes on up to +9.1 dB at 1.0
+inline double masterGain (double v) { return v * v * 1.43 * (v > 0.7 ? std::pow (10.0, 6.0 * ((v - 0.7) / 0.3) / 20.0) : 1.0); }
 inline double softClip (double x)
 {
     const double T = 0.9, a = std::fabs (x);
@@ -534,7 +536,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
     else { sAB = sAA = sBB = 0; }
     const int N = firN;
     double pkL = peakL, pkR = peakR;
-    const double vol = s.volume, mg = vol * vol * 1.43 * std::pow (10.0, p.trim / 20);
+    const double vol = s.volume, mg = masterGain (vol) * std::pow (10.0, p.trim / 20);
     for (int i = 0; i < m; ++i)
     {
         for (int o = 0; o < OS; ++o)

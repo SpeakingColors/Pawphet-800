@@ -420,7 +420,7 @@ class PawEngine {
     // decimate (mono fast path when nothing is panned)
     const fir = this.fir, N = this.firN, bufL = this.bufL, bufR = this.bufR;
     let pkL = this.peakL, pkR = this.peakR;
-    const vol = S.volume, mg = vol * vol * 1.43 * Math.pow(10, (P.trim || 0) / 20);
+    const vol = S.volume, mg = masterGain(vol) * Math.pow(10, (P.trim || 0) / 20);
     for (let i = 0; i < m; i++) {
       for (let o = 0; o < OS; o++) {
         const p = this.bpos, idx = i * OS + o; bufL[p] = bufL[p + N] = mxL[idx]; bufR[p] = bufR[p + N] = mxR[idx];
@@ -456,6 +456,8 @@ function sat(x) { // smooth tanh-like, unity slope at 0
   if (x > 3) return 1; if (x < -3) return -1;
   const x2 = x * x; return x * (27 + x2) / (27 + 9 * x2);
 }
+// master: 0.7 = -3.1 dB (presets are levelled there); above 0.7 the range goes on up to +9.1 dB at 1.0
+function masterGain(v) { return v * v * 1.43 * (v > 0.7 ? Math.pow(10, 6 * ((v - 0.7) / 0.3) / 20) : 1); }
 function softClip(x) { // identity below knee, smooth to 1.0 above
   const T = 0.9, a = Math.abs(x);
   if (a <= T) return x;

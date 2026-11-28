@@ -38,7 +38,7 @@ inline juce::String fmtValue (const juce::String& id, double v, int lfoMode)
     if (id == "kbd") return v < 0.02 ? "OFF" : v > 0.98 ? "FULL" : std::abs (v - 0.5) < 0.02 ? "HALF" : pct (v);
     if (id == "fA" || id == "fD" || id == "fR" || id == "aA" || id == "aD") return fmtT (tms (v));
     if (id == "aR") return fmtT (std::max (0.003, tms (v)));
-    if (id == "volume") { if (v < 0.01) return "-inf"; const double d = 20 * std::log10 (v * v * 1.43); return sgn (std::round (d * 10) / 10, " dB", 1); }
+    if (id == "volume") { if (v < 0.01) return "-inf"; const double d = 20 * std::log10 (pawphet::dsp::masterGain (v)); return sgn (std::round (d * 10) / 10, " dB", 1); }
     return pct (v);
 }
 

@@ -516,7 +516,7 @@ class PawEngine {
     // decimate (mono fast path when nothing is panned)
     const fir = this.fir, N = this.firN, bufL = this.bufL, bufR = this.bufR;
     let pkL = this.peakL, pkR = this.peakR;
-    const vol = S.volume, mg = vol * vol * 1.43 * Math.pow(10, (P.trim || 0) / 20);
+    const vol = S.volume, mg = masterGain(vol) * Math.pow(10, (P.trim || 0) / 20);
     for (let i = 0; i < m; i++) {
       for (let o = 0; o < OS; o++) {
         const p = this.bpos, idx = i * OS + o; bufL[p] = bufL[p + N] = mxL[idx]; bufR[p] = bufR[p + N] = mxR[idx];
@@ -552,6 +552,8 @@ function sat(x) { // smooth tanh-like, unity slope at 0
   if (x > 3) return 1; if (x < -3) return -1;
   const x2 = x * x; return x * (27 + x2) / (27 + 9 * x2);
 }
+// master: 0.7 = -3.1 dB (presets are levelled there); above 0.7 the range goes on up to +9.1 dB at 1.0
+function masterGain(v) { return v * v * 1.43 * (v > 0.7 ? Math.pow(10, 6 * ((v - 0.7) / 0.3) / 20) : 1); }
 function softClip(x) { // identity below knee, smooth to 1.0 above
   const T = 0.9, a = Math.abs(x);
   if (a <= T) return x;
@@ -668,7 +670,7 @@ const PD={ // id: [min,max,int,fmt,tip]
  kbd:[0,1,0,v=>v<0.02?'OFF':v>0.98?'FULL':Math.abs(v-0.5)<0.02?'HALF':pct(v),'<b>Keyboard tracking.</b> Higher notes open the filter more. Off, half or full.'],
  fA:[0,1,0,v=>fmtT(tms(v)),'<b>Filter attack.</b>'], fD:[0,1,0,v=>fmtT(tms(v)),'<b>Filter decay.</b>'], fS:[0,1,0,pct,'<b>Filter sustain.</b>'], fR:[0,1,0,v=>fmtT(tms(v)),'<b>Filter release.</b>'],
  aA:[0,1,0,v=>fmtT(tms(v)),'<b>Amp attack.</b> Never faster than 1 ms, so notes never click.'], aD:[0,1,0,v=>fmtT(tms(v)),'<b>Amp decay.</b>'], aS:[0,1,0,pct,'<b>Amp sustain.</b>'], aR:[0,1,0,v=>fmtT(Math.max(0.003,tms(v))),'<b>Amp release.</b>'],
- volume:[0,1,0,v=>v<0.01?'-inf':((20*Math.log10(v*v*1.43))>=0?'+':'')+(20*Math.log10(v*v*1.43)).toFixed(1)+' dB','<b>Volume.</b> Clean output level. The meter shows the result; the CLIP lights glow when a side goes over 0 dB.'],
+ volume:[0,1,0,v=>v<0.01?'-inf':((20*Math.log10(masterGain(v)))>=0?'+':'')+(20*Math.log10(masterGain(v))).toFixed(1)+' dB','<b>Volume.</b> Clean output level. The meter shows the result; the CLIP lights glow when a side goes over 0 dB.'],
 };
 const S=Object.assign({},INIT,{poly:32,tune:0,velSens:0.55,os:4,arp:0,seq:0,hold:0,arpMode:2,arpOct:2,arpGate:0.62,arpRate:2,bpm:128,trim:0});
 const knobs={}, btns={}, listeners=[];
@@ -813,7 +815,7 @@ ${whisk(44,-1)}
  <text id="tPaw" x="48" y="64" font-family="Inter" font-weight="900" font-style="italic" font-size="54" letter-spacing="-1.5" fill="url(#sun)" mask="url(#stripes)" stroke="#1a0a20" stroke-width="1.2">PAWPHET</text>
 </g>
 <g id="wR"></g>
-<g filter="url(#sh)"><text id="t800" x="366" y="64" font-family="Inter" font-weight="900" font-style="italic" font-size="54" fill="url(#chrome)" stroke="#1a1426" stroke-width="1.2">800</text></g>
+<g filter="url(#sh)"><text id="t800" x="366" y="62" font-family="Inter" font-weight="900" font-style="italic" font-size="54" fill="url(#chrome)" stroke="#1a1426" stroke-width="1.2">800</text></g>
 <g id="eyes800"></g>
 </svg>`);
 // right whiskers placed just after the real text end, then 800 after them
@@ -821,7 +823,7 @@ ${whisk(44,-1)}
  document.getElementById('wR').outerHTML=whisk(end+4,1);document.getElementById('t800').setAttribute('x',end+48);})();
 const EYES=[];
 (function(){const t=document.getElementById('t800');const g=document.getElementById('eyes800');const NS='http://www.w3.org/2000/svg';
- const cap=54*0.727,base=64,cy=base-cap/2;
+ const cap=54*0.727,base=62,cy=base-cap/2;
  [1,2].forEach(i=>{let e;try{e=t.getExtentOfChar(i);}catch(x){e={x:366+i*33,width:33};}const cx=e.x+e.width/2+1.2;const rx=e.width*0.20,ry=cap*0.30;
   const grp=document.createElementNS(NS,'g');grp.setAttribute('transform',`translate(${cx} ${cy}) skewX(-9)`);
   grp.innerHTML=`<g class="lid"><g filter="url(#glow)"><ellipse rx="${rx}" ry="${ry}" fill="url(#iris)"/></g><ellipse class="pup" rx="${rx*0.24}" ry="${ry*0.82}" fill="#08060c"/><circle class="gl" cx="${-rx*0.38}" cy="${-ry*0.42}" r="${rx*0.22}" fill="#fff" opacity=".95"/></g>`;
@@ -845,7 +847,7 @@ tip(Q,'<b>Quality.</b> HQ 4× runs every voice at four times the sample rate: th
 const GEAR=el('div','left:1100px;top:24px;width:34px;font-size:16px;color:#CD92FE','⚙');GEAR.className='hb';tip(GEAR,'<b>Settings.</b> Master tune, velocity, tempo for this page, hover help, animated eyes.');
 const SAVE=el('div','left:1142px;top:24px;width:62px;color:#CD92FE','SAVE');SAVE.className='hb';tip(SAVE,'<b>Save</b> the current sound to a user bank. Asks before overwriting.');
 el('div','position:absolute;left:1236px;top:18px;text-align:right;width:200px',
- `<div style="font-weight:900;font-size:22px;letter-spacing:.06em;color:#ece8f2;line-height:1;display:flex;justify-content:flex-end;align-items:baseline">STUDI<svg width="17" height="16" viewBox="26 26 80 76" style="margin:0 1px;align-self:baseline;transform:translateY(1px)"><path d="M30 52 L38 28 L56 44 L72 44 L90 28 L98 52 Q104 68 92 86 Q80 100 64 100 Q48 100 36 86 Q24 68 30 52 Z" fill="#ece8f2"/><path d="M41 67 Q51 58 61 67 Q51 74 41 67 Z" fill="#141217"/><path d="M67 67 Q77 58 87 67 Q77 74 67 67 Z" fill="#141217"/></svg><span style="margin-left:7px;background:linear-gradient(#FEE400,#FF1383);-webkit-background-clip:text;background-clip:text;color:transparent">87</span></div>
+ `<div style="font-weight:900;font-size:22px;letter-spacing:.06em;color:#ece8f2;line-height:1;display:flex;justify-content:flex-end;align-items:baseline">STUDI<svg width="20" height="19" viewBox="26 26 80 76" style="margin:0 1px;align-self:baseline;transform:translateY(1.5px)"><path d="M30 52 L38 28 L56 44 L72 44 L90 28 L98 52 Q104 68 92 86 Q80 100 64 100 Q48 100 36 86 Q24 68 30 52 Z" fill="#ece8f2"/><path d="M41 67 Q51 58 61 67 Q51 74 41 67 Z" fill="#141217"/><path d="M67 67 Q77 58 87 67 Q77 74 67 67 Z" fill="#141217"/></svg><span style="margin-left:7px;background:linear-gradient(#FEE400,#FF1383);-webkit-background-clip:text;background-clip:text;color:transparent">87</span></div>
   <div style="font-size:8.5px;font-weight:800;letter-spacing:.3em;color:#FF7BB1;margin-top:5px">CAT SUITE</div>`);
 el('div','position:absolute;left:14px;right:14px;top:92px;height:2px;background:linear-gradient(90deg,#FEE400,#FF9000,#FF1383,#A43DFF,#4F10FD,#02EBBA);opacity:.85;box-shadow:0 0 10px rgba(255,19,131,.35)');
 
