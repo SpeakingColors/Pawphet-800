@@ -12,7 +12,7 @@ Design and sound prototype. The real plugin (C++ / JUCE) is not built yet.
 - `reference/tests/`: level, aliasing, sync and voice-mode tests (`node reference/tests/modetest.js`).
 
 ## Features (mockup v1.3)
-- 8 to 64 voices (default 32), 999 program slots
+- 8 to 256 voices (default 32), 999 program slots
 - Two oscillators with band-limited hard sync, poly mod, noise, 4x oversampling by default
 - Voice modes: Poly, Mono, Legato, Unison, Stack (2x, 4x, 8x), Chord
 - Oscillator layers: up to 4 detuned or octave copies of each oscillator in every voice (8 oscillators per voice), switched live without clicks

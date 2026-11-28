@@ -669,7 +669,7 @@ function setParam(id,v,from){S[id]=v;send({type:'p',k:id,v});if(knobs[id])knobs[
 let ctx=null,node=null,an=null,started=false;
 const pending=[];
 function send(m){if(node)node.port.postMessage(m);else pending.push(m);}
-let meterMsg={pkL:0,pkR:0,clipL:0,clipR:0,active:0,hz:130.8};
+let meterMsg={pkL:0,pkR:0,clipL:0,clipR:0,active:0,hz:130.8},gotMeter=0;
 async function startAudio(){
  if(started)return;started=true;
  try{
@@ -687,12 +687,12 @@ class PawProc extends AudioWorkletProcessor{constructor(){super();this.e=new Paw
 registerProcessor('pawphet',PawProc);`;
   let ok=false;
   try{const url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));await ctx.audioWorklet.addModule(url);
-   node=new AudioWorkletNode(ctx,'pawphet',{numberOfInputs:0,outputChannelCount:[2]});node.port.onmessage=ev=>{meterMsg=ev.data;onMeter(ev.data);};ok=true;}catch(e){ok=false;}
+   node=new AudioWorkletNode(ctx,'pawphet',{numberOfInputs:0,outputChannelCount:[2]});node.port.onmessage=ev=>{gotMeter=1;meterMsg=ev.data;onMeter(ev.data);};ok=true;}catch(e){ok=false;}
   if(!ok){ // fallback: same engine on the page thread
    const Eng=new Function(document.getElementById('engineSrc').textContent+';return PawEngine;')();const e=new Eng(ctx.sampleRate);let c=0;
    const sp=ctx.createScriptProcessor(1024,0,2);
    sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i+=128)e.render(L.subarray(i,i+128),R.subarray(i,i+128),128);
-    c+=L.length;if(c>=1600){let a=0;for(const v of e.voices)if(v.on&&!v.steal)a++;meterMsg={pkL:e.peakL,pkR:e.peakR,clipL:e.clipL,clipR:e.clipR,active:a,hz:e.scopeHz()};onMeter(meterMsg);e.peakL=e.peakR=0;e.clipL=e.clipR=0;c=0;}};
+    c+=L.length;if(c>=1600){let a=0;for(const v of e.voices)if(v.on&&!v.steal)a++;meterMsg={pkL:e.peakL,pkR:e.peakR,clipL:e.clipL,clipR:e.clipR,active:a,hz:e.scopeHz()};gotMeter=1;onMeter(meterMsg);e.peakL=e.peakR=0;e.clipL=e.clipR=0;c=0;}};
    const handle=m=>{if(m.type==='p')e.set(m.k,m.v);else if(m.type==='on')e.keyOn(m.n,m.vel);else if(m.type==='off')e.keyOff(m.n);
     else if(m.type==='panic')e.panic();else if(m.type==='demo'){if(m.ev){e.panic();e.demo={ev:m.ev,len:m.len};e.demoT=0;e.demoIdx=0;e.demoOn=[];}else{e.demo=null;for(const o of e.demoOn)e.keyOff(o[0]);e.demoOn=[];}}
     else if(m.type==='steps'){e.seqSteps=m.steps;e.seqPos=0;}else if(m.type==='chord'){e.chord=m.iv;}};
@@ -703,7 +703,9 @@ registerProcessor('pawphet',PawProc);`;
   for(const k in S)node.port.postMessage({type:'p',k,v:S[k]});
   while(pending.length)node.port.postMessage(pending.shift());
   if(ctx.state!=='running')await ctx.resume();
-  document.getElementById('hint').textContent='Sound on. Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.';
+  document.getElementById('hint').textContent='Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz, '+ctx.state+'). Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.';
+  setTimeout(()=>{if(!gotMeter){document.getElementById('hint').textContent='The audio engine is not answering (state: '+ctx.state+', '+(ok?'worklet':'fallback')+'). Click the page once, then press a key. If it stays silent, tell me this line.';}},3000);
+  ctx.onstatechange=()=>{if(ctx.state!=='running'){document.getElementById('hint').textContent='Browser paused the audio ('+ctx.state+'). Click the page to resume.';try{ctx.resume();}catch(e){}}};
   try{if(navigator.requestMIDIAccess){const ma=await navigator.requestMIDIAccess();const hook=()=>ma.inputs.forEach(inp=>inp.onmidimessage=midi);hook();ma.onstatechange=hook;}}catch(e){}
  }catch(err){document.getElementById('hint').textContent='Audio could not start here: '+err.message;started=false;}
 }
@@ -801,7 +803,7 @@ const EYES=[];
   grp.innerHTML=`<g class="lid"><g filter="url(#glow)"><ellipse rx="${rx}" ry="${ry}" fill="url(#iris)"/></g><ellipse class="pup" rx="${rx*0.24}" ry="${ry*0.82}" fill="#08060c"/><circle class="gl" cx="${-rx*0.38}" cy="${-ry*0.42}" r="${rx*0.22}" fill="#fff" opacity=".95"/></g>`;
   g.appendChild(grp);EYES.push({grp,lid:grp.querySelector('.lid'),pup:grp.querySelector('.pup'),rx,ry,cx,cy});});})();
 el('div','position:absolute;left:24px;top:77px;font-size:9px;font-weight:800;letter-spacing:.42em;color:#02EBBA',
- 'UP TO 64 VOICES <span style="color:#FF7BB1">·</span> TWO OSCILLATORS PER VOICE <span style="color:#FF7BB1">·</span> POLY MOD SYNTHESIZER');
+ 'UP TO 256 VOICES <span style="color:#FF7BB1">·</span> TWO OSCILLATORS PER VOICE <span style="color:#FF7BB1">·</span> POLY MOD SYNTHESIZER');
 
 // ================= HEADER: preset bar, quality, gear, save, studio 87 =================
 const PB=el('div','position:absolute;left:556px;top:20px;width:400px;height:38px;border-radius:8px;background:linear-gradient(#08070a,#121015);box-shadow:inset 0 2px 6px #000,0 1px 0 rgba(255,255,255,.07);display:flex;align-items:center;font-family:"DejaVu Sans Mono",ui-monospace,monospace');
@@ -816,7 +818,7 @@ const Q=el('div','position:absolute;left:972px;top:24px;height:30px;display:flex
 function drawQ(){Q.innerHTML=`<span style="padding:0 10px;${S.os===2?'color:#02EBBA;background:#02EBBA1f;text-shadow:0 0 6px #02EBBA':'color:#5d6b68'}">ECO 2×</span><span style="padding:0 10px;${S.os===4?'color:#02EBBA;background:#02EBBA1f;text-shadow:0 0 6px #02EBBA':'color:#5d6b68'}">HQ 4×</span>`;}
 Q.addEventListener('click',e=>{setParam('os',S.os===4?2:4);drawQ();});drawQ();
 tip(Q,'<b>Quality.</b> HQ 4× runs every voice at four times the sample rate: the smoothest, cleanest top end (default). ECO 2× uses less CPU for big sessions.');
-const GEAR=el('div','left:1100px;top:24px;width:34px;font-size:16px;color:#CD92FE','⚙');GEAR.className='hb';tip(GEAR,'<b>Settings.</b> Polyphony, master tune, velocity, tempo for this page, hover help, animated eyes.');
+const GEAR=el('div','left:1100px;top:24px;width:34px;font-size:16px;color:#CD92FE','⚙');GEAR.className='hb';tip(GEAR,'<b>Settings.</b> Master tune, velocity, tempo for this page, hover help, animated eyes.');
 const SAVE=el('div','left:1142px;top:24px;width:62px;color:#CD92FE','SAVE');SAVE.className='hb';tip(SAVE,'<b>Save</b> the current sound to a user bank. Asks before overwriting.');
 el('div','position:absolute;left:1236px;top:18px;text-align:right;width:200px',
  `<div style="font-weight:900;font-size:22px;letter-spacing:.06em;color:#ece8f2;line-height:1;display:flex;justify-content:flex-end;align-items:baseline">STUDI<svg width="17" height="16" viewBox="26 26 80 76" style="margin:0 1px;align-self:baseline;transform:translateY(1px)"><path d="M30 52 L38 28 L56 44 L72 44 L90 28 L98 52 Q104 68 92 86 Q80 100 64 100 Q48 100 36 86 Q24 68 30 52 Z" fill="#ece8f2"/><path d="M41 67 Q51 58 61 67 Q51 74 41 67 Z" fill="#141217"/><path d="M67 67 Q77 58 87 67 Q77 74 67 67 Z" fill="#141217"/></svg><span style="margin-left:7px;background:linear-gradient(#FEE400,#FF1383);-webkit-background-clip:text;background-clip:text;color:transparent">87</span></div>
@@ -920,6 +922,13 @@ sec(888,386,132,300,'MIXER',C.teal);
 knob(954,444,50,'mixA','OSC A',C.orange);knob(954,538,50,'mixB','OSC B',C.purple);knob(954,626,34,'mixN','NOISE',C.teal);
 
 // ================= FILTER =================
+// polyphony picker lives on the oscillator screen, next to the voice lights
+const PP=el('div','position:absolute;left:760px;top:140px;display:flex;gap:3px;align-items:center;z-index:5');
+const PPL=el('div','position:absolute;left:716px;top:143px;font-size:8px;font-weight:800;letter-spacing:.14em;color:#02EBBA;z-index:5','POLY');
+function drawPP(){PP.innerHTML=[8,16,32,64,128,256].map(v=>`<span data-v="${v}" style="min-width:26px;text-align:center;padding:0 3px;height:15px;line-height:15px;border-radius:4px;font-size:9px;font-weight:800;cursor:pointer;background:${S.poly===v?'#02EBBA22':'#0d1513'};color:${S.poly===v?'#02EBBA':'#5d6b68'};box-shadow:${S.poly===v?'inset 0 0 0 1px #02EBBA':'inset 0 0 0 1px #1b2a27'}">${v}</span>`).join('');}
+PP.addEventListener('pointerdown',e=>{const t=e.target.closest('span[data-v]');if(!t)return;startAudio();setParam('poly',+t.dataset.v);drawPP();toast('Polyphony: '+t.dataset.v+' voices');});
+drawPP();listeners.push(id=>{if(id==='poly')drawPP();});
+tip(PP,'<b>Polyphony.</b> How many voices can sound at once, 8 to 256. A Stack uses several voices per note, so big stacks and long pads need more. The plugin build is much lighter than this browser demo.');
 const fs=el('div','left:1032px;top:100px;width:334px;height:126px;cursor:crosshair');fs.className='screen';
 const fcv=el('canvas','',null,fs);const fg=hiDPI(fcv,320,112);el('div','',null,fs).className='glass';
 tip(fs,'<b>Filter curve.</b> Drag left and right for cutoff, up and down for resonance.');
