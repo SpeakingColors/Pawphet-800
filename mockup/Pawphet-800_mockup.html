@@ -118,7 +118,7 @@ class PawEngine {
       volume:0.7, trim:0, poly:32, tune:0, velSens:0.55, os:4
     };
     for (const k in this.defaults) { this.P[k] = this.defaults[k]; this.S[k] = this.defaults[k]; }
-    this.maxPool = 80;
+    this.maxPool = 272;
     this.voices = [];
     for (let i = 0; i < this.maxPool; i++) this.voices.push(this.newVoice());
     this.held = []; this.monoKey = -1; this.monoVel = 0.85;
@@ -200,7 +200,7 @@ class PawEngine {
       for (const v of this.voices) if (v.on && v.uni && v.key === n && !v.steal) { v.steal = true; v.fadeStep = 1 / (0.003 * this.sr); }
       for (let i = 0; i < U; i++) {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
-        const v = this.startVoice(n, n, vel, x, this.uniPan(i, U), Math.pow(U, -0.4), true);
+        const v = this.startVoice(n, n, vel, x * this.uniDs(U), this.uniPan(i, U), Math.pow(U, -0.3), true);
         v.uni = U > 1; v.uniRnd = (this.rand() - 0.5) * 0.2; v.cutRnd = x * 0.15;
       }
       this.lastHz = 440 * Math.pow(2, (n - 69) / 12); return;
@@ -210,24 +210,26 @@ class PawEngine {
     this.lastHz = 440 * Math.pow(2, (notes[0] - 69) / 12);
   }
   // Voices alternate left and right (like the Cobalt's Width), outer voices widest; the SPREAD knob scales it.
-  uniPan(i, U) { if (U < 2) return 0; const x = i / (U - 1) * 2 - 1; return (i % 2 ? 1 : -1) * (0.5 + 0.5 * Math.abs(x)); }
+  uniPan(i, U) { if (U < 2) return 0; const x = i / (U - 1) * 2 - 1; return (i % 2 ? 1 : -1) * (0.78 + 0.22 * Math.abs(x)); }
+  // the more voices in the stack, the wider the detune range, so 8x and 16x are clearly fatter than 2x
+  uniDs(U) { return 0.7 + 0.3 * Math.log2(Math.max(2, U)); }
   // MONO / LEGATO / UNISON: one note at a time. UNISON stacks the Voices knob worth of detuned voices on that one note.
   monoPlay(n, vel, legato) {
     const U = this.P.vmode === 3 ? Math.max(1, Math.min(Math.round(this.P.uniVoices), this.P.poly)) : 1;
-    const g = Math.pow(U, -0.4);
+    const g = Math.pow(U, -0.3), ds = this.uniDs(U);
     const cur = this.voices.filter(v => v.on && v.mono && !v.steal);
     this.monoKey = n; this.monoVel = vel;
     if (cur.length === U) {
       cur.forEach((v, i) => {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
         if (legato && v.gate) { v.note = n; v.key = n; v.target = n; if (this.P.glide <= 0.001) v.pitch = n; v.age = ++this.age; }
-        else { this.trig(v, n, n, vel, x, this.uniPan(i, U), g, false); v.uni = U > 1; v.mono = true; }
+        else { this.trig(v, n, n, vel, x * ds, this.uniPan(i, U), g, false); v.uni = U > 1; v.mono = true; }
       });
     } else {
       for (const v of cur) { v.steal = true; v.fadeStep = 1 / (0.003 * this.sr); }
       for (let i = 0; i < U; i++) {
         const x = U === 1 ? 0 : i / (U - 1) * 2 - 1;
-        const v = this.startVoice(n, n, vel, x, this.uniPan(i, U), g, true);
+        const v = this.startVoice(n, n, vel, x * ds, this.uniPan(i, U), g, true);
         v.uni = U > 1; v.mono = true; v.uniRnd = (this.rand() - 0.5) * 0.2; v.cutRnd = x * 0.15;
       }
     }
@@ -260,7 +262,7 @@ class PawEngine {
       v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 3; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
       v.cutRnd = (this.rand() - 0.5) * 0.6; v.dRnd = this.rand() * 6.28;
       v.tolA = this.rand() - 0.5; v.tolB = this.rand() - 0.5; v.tolT = this.rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0;
-      v.fade = 1; v.steal = false; v.on = true;
+      v.fade = 1; v.steal = false; v.on = true; v.onT = 0;
     }
     v.note = note; v.key = key; v.target = note; v.vel = vel; v.det = det; v.pan = pan; v.g = gain;
     v.gate = true; v.fst = 0; v.ast = 0; v.age = ++this.age; v.uni = false; v.mono = false;
@@ -408,6 +410,7 @@ class PawEngine {
       let s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast || 0;
       const tf = 1 + v.tolT * S.drift * 0.08, fAcv = Math.min(1, fAc * tf), fDcv = Math.min(1, fDc * tf), aDcv = Math.min(1, aDc / tf);
       let fe = v.fe, ae = v.ae, fst = v.fst, ast = v.ast, fade = v.fade, dead = false;
+      let onT = v.onT === undefined ? 1e9 : v.onT; const onN = Math.max(1, Math.round(0.0028 * sr)); // smooth 2.8 ms onset: a 1 ms attack stays snappy but never clicks
       const gate = v.gate;
       for (let i = 0; i < m; i++) {
         if (gate) {
@@ -418,7 +421,8 @@ class PawEngine {
         const cutSt = S.envAmt * 72 * fe + kt + lfoCut + v.cutRnd + (pmDestF ? S.pmFenv * 48 * fe : 0);
         let fcB = cutBase * exp2(cutSt / 12);
         const pmA = pmDestA ? S.pmFenv * 4 * fe : 0;  // octaves
-        const ampG = ae * ampBase * fade;
+        let onG = 1; if (onT < onN) { const q = onT / onN; onG = q * q * (3 - 2 * q); onT++; }
+        const ampG = ae * ampBase * fade * onG;
         const fA1 = fA0 * exp2(pmA);
         for (let o = 0; o < OS; o++) {
           pb += dtB; let wrapB = false; if (pb >= 1) { pb -= 1; wrapB = true; }
@@ -488,7 +492,7 @@ class PawEngine {
         }
       }
       v.s1 = s1; v.s2 = s2; v.s3 = s3; v.s4 = s4; v.pA = pa; v.pB = pb; v.triA = ta; v.triB = tb; v.bLast = bPrev; v.aPend = aPend; v.lpA = lpA; v.lpB = lpB;
-      v.fe = fe; v.ae = ae; v.fst = fst; v.ast = ast; v.fade = fade;
+      v.fe = fe; v.ae = ae; v.fst = fst; v.ast = ast; v.fade = fade; v.onT = onT;
       if (dead || (!gate && ae < 1e-4)) { v.on = false; v.steal = false; }
     }
     this.rng = rng;
@@ -554,50 +558,50 @@ const INIT = {pmFenv:0,pmOscB:0,pmDestA:1,pmDestF:0,vmode:0,layers:1,layerOct:0,
 const FACTORY = [
  ['Velvet Cathedral','PADS','chords',{trim:-0.8,aSaw:1,bSaw:0,bPulse:1,bPW:0.38,mixA:0.62,mixB:0.5,cutoff:0.58,res:0.3,envAmt:0.36,fA:0.5,fD:0.62,fS:0.35,fR:0.62,aA:0.55,aD:0.6,aS:0.8,aR:0.7,lfoShape:1,lfoRate:0.3,lfoAmt:0.35,lfoPW:1,drift:0.45},''],
  ['Cat Nap Pad','PADS','chords',{trim:-1.4,aSaw:0,aPulse:1,aPW:0.3,bSaw:0,bPulse:1,bPW:0.7,bFine:0.12,cutoff:0.45,res:0.35,envAmt:0.1,aA:0.66,aD:0.6,aS:0.9,aR:0.74,lfoShape:0,lfoRate:0.25,lfoAmt:0.4,lfoFilt:1,lfoPW:1,drift:0.6},''],
- ['Neon Boulevard','PADS','chords',{layers:2,trim:-3.6,vmode:4,uniVoices:3,uniDetune:0.2,uniSpread:0.9,bFine:0.1,cutoff:0.55,res:0.25,envAmt:0.25,fA:0.55,fD:0.7,fS:0.5,fR:0.7,aA:0.58,aD:0.6,aS:0.9,aR:0.74,lfoShape:1,lfoRate:0.25,lfoAmt:0.15,lfoFilt:1,drift:0.5},'SYNTHWAVE'],
+ ['Neon Boulevard','PADS','chords',{layers:2,trim:-4.6,vmode:4,uniVoices:3,uniDetune:0.2,uniSpread:0.9,bFine:0.1,cutoff:0.55,res:0.25,envAmt:0.25,fA:0.55,fD:0.7,fS:0.5,fR:0.7,aA:0.58,aD:0.6,aS:0.9,aR:0.74,lfoShape:1,lfoRate:0.25,lfoAmt:0.15,lfoFilt:1,drift:0.5},'SYNTHWAVE'],
  ['Midnight Drive','PADS','chords',{trim:-2.1,aSaw:0,aPulse:1,aPW:0.35,bSaw:1,bOct:-1,bFine:0.05,mixB:0.4,cutoff:0.5,res:0.3,envAmt:0.2,fA:0.5,fD:0.6,fS:0.5,aA:0.5,aS:0.9,aR:0.72,lfoShape:0,lfoRate:0.3,lfoAmt:0.35,lfoPW:1,drift:0.5},'SYNTHWAVE'],
  ['Rain on Chrome','PADS','chords',{trim:0.9,bSaw:0,bPulse:1,bPW:0.3,bFreq:7,mixB:0.35,mixN:0.12,cutoff:0.45,res:0.55,envAmt:0.15,aA:0.62,aS:0.9,aR:0.78,lfoShape:1,lfoRate:0.2,lfoAmt:0.4,lfoFilt:1,drift:0.6},'CYBERPUNK'],
  ['Blade Haze','PADS','chords',{trim:0.7,aSaw:0,aTri:1,bSaw:1,bOct:-1,pmOscB:0.12,pmDestA:0,pmDestF:1,mixA:0.7,mixB:0.45,cutoff:0.48,res:0.5,envAmt:0.18,fA:0.6,fD:0.7,fS:0.6,aA:0.66,aS:0.9,aR:0.8,lfoShape:0,lfoRate:0.18,lfoAmt:0.25,lfoFilt:1,drift:0.65},'CYBERPUNK'],
  ['Trance Saw Pad','PADS','chords',{layers:3,trim:-5.9,vmode:4,uniVoices:7,uniDetune:0.38,uniSpread:1,bFine:0,cutoff:0.62,res:0.15,envAmt:0.15,fA:0.45,fD:0.6,fS:0.7,aA:0.5,aD:0.6,aS:1,aR:0.66,drift:0.4},'TRANCE'],
  ['Glass Cloud','PADS','chords',{trim:0.6,aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.25,bOct:1,pmOscB:0.1,pmDestA:0,pmDestF:1,mixB:0.3,cutoff:0.6,res:0.4,envAmt:0.12,aA:0.62,aS:0.85,aR:0.76,lfoShape:0,lfoRate:0.35,lfoAmt:0.25,lfoPW:1,drift:0.5},''],
  ['Silk Strings','STRINGS','chords',{trim:0,bFine:0.09,aFine:-0.04,cutoff:0.62,res:0.12,envAmt:0.12,aA:0.62,aD:0.6,aS:0.85,aR:0.68,lfoShape:0,lfoRate:0.45,lfoAmt:0.12,lfoFreq:1,drift:0.5},''],
- ['Euphoria Strings','STRINGS','chords',{layers:2,trim:-2,vmode:4,uniVoices:4,uniDetune:0.22,uniSpread:0.9,bFine:0.04,cutoff:0.58,res:0.1,envAmt:0.1,aA:0.55,aD:0.6,aS:0.9,aR:0.65,lfoShape:0,lfoRate:0.47,lfoAmt:0.06,lfoFreq:1,drift:0.45},'TRANCE'],
+ ['Euphoria Strings','STRINGS','chords',{layers:2,trim:-3.2,vmode:4,uniVoices:4,uniDetune:0.22,uniSpread:0.9,bFine:0.04,cutoff:0.58,res:0.1,envAmt:0.1,aA:0.55,aD:0.6,aS:0.9,aR:0.65,lfoShape:0,lfoRate:0.47,lfoAmt:0.06,lfoFreq:1,drift:0.45},'TRANCE'],
  ['Analog Ensemble','STRINGS','chords',{layers:2,trim:-3.8,vmode:4,uniVoices:3,uniDetune:0.25,uniSpread:0.8,cutoff:0.6,res:0.1,envAmt:0.08,aA:0.58,aS:0.9,aR:0.62,lfoShape:0,lfoRate:0.5,lfoAmt:0.05,lfoFreq:1,drift:0.55},'SYNTHWAVE'],
  ['Brass Whiskers','BRASS','brass',{trim:0.4,bFine:0.05,cutoff:0.38,envAmt:0.62,res:0.15,fA:0.38,fD:0.55,fS:0.45,fR:0.5,aA:0.3,aD:0.5,aS:0.9,aR:0.45,drift:0.4},''],
  ['Jump Brass','BRASS','brass',{trim:1.1,bFine:0.06,cutoff:0.36,envAmt:0.55,res:0.2,fA:0.25,fD:0.45,fS:0.5,aA:0.12,aD:0.5,aS:0.9,aR:0.35,drift:0.35},'SYNTHWAVE'],
  ['Poly Horns','BRASS','brass',{trim:-1.8,bSaw:0,bPulse:1,bPW:0.4,cutoff:0.33,envAmt:0.6,res:0.18,fA:0.4,fD:0.55,fS:0.55,aA:0.35,aS:0.9,aR:0.45,lfoShape:0,lfoRate:0.55,lfoAmt:0.05,lfoFreq:1,drift:0.4},''],
- ['Neon Brass Stab','BRASS','brass',{trim:1.9,vmode:4,uniVoices:3,uniDetune:0.15,cutoff:0.3,envAmt:0.7,res:0.35,fA:0,fD:0.38,fS:0.1,aA:0,aD:0.42,aS:0.2,aR:0.3},'CYBERPUNK'],
- ['Polymod Bell','KEYS','chords',{trim:-1.2,aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.5,bFreq:19,pmOscB:0.3,pmDestA:1,mixA:1,mixB:0,cutoff:0.8,res:0.1,envAmt:0.1,aA:0,aD:0.62,aS:0,aR:0.55,fA:0,fD:0.5,fS:0.2},''],
+ ['Neon Brass Stab','BRASS','brass',{trim:1.1,vmode:4,uniVoices:3,uniDetune:0.15,cutoff:0.3,envAmt:0.7,res:0.35,fA:0,fD:0.38,fS:0.1,aA:0,aD:0.42,aS:0.2,aR:0.3},'CYBERPUNK'],
+ ['Polymod Bell','KEYS','chords',{trim:-0.1,aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.5,bFreq:19,pmOscB:0.3,pmDestA:1,mixA:1,mixB:0,cutoff:0.8,res:0.1,envAmt:0.1,aA:0,aD:0.62,aS:0,aR:0.55,fA:0,fD:0.5,fS:0.2},''],
  ['Midnight Keys','KEYS','keys',{trim:0.7,aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.2,mixA:0.7,mixB:0.35,cutoff:0.5,res:0.2,envAmt:0.4,fA:0,fD:0.48,fS:0.15,aA:0,aD:0.55,aS:0.25,aR:0.45},'SYNTHWAVE'],
  ['Glass Harp','KEYS','chords',{trim:-0.3,aSaw:0,aTri:1,bSaw:0,bTri:1,bFreq:12,pmOscB:0.18,pmDestF:1,pmDestA:0,mixA:0.8,mixB:0.5,cutoff:0.55,res:0.45,envAmt:0.25,aA:0.02,aD:0.7,aS:0.1,aR:0.65,fD:0.6,fS:0.2},''],
  ['Electric Purr','KEYS','keys',{trim:1.5,aSaw:0,aTri:1,bSaw:0,bTri:1,bFreq:12,pmOscB:0.08,pmDestA:1,mixB:0.3,cutoff:0.55,res:0.1,envAmt:0.3,fD:0.5,fS:0.2,aA:0,aD:0.62,aS:0.15,aR:0.5},''],
- ['Clav Kitten','KEYS','keys',{trim:1.9,aSaw:0,aPulse:1,aPW:0.15,bSaw:0,bPulse:1,bPW:0.3,bOct:1,mixB:0.25,cutoff:0.5,res:0.45,envAmt:0.5,fD:0.3,fS:0,aD:0.35,aS:0.1,aR:0.2},''],
+ ['Clav Kitten','KEYS','keys',{trim:2.5,aSaw:0,aPulse:1,aPW:0.15,bSaw:0,bPulse:1,bPW:0.3,bOct:1,mixB:0.25,cutoff:0.5,res:0.45,envAmt:0.5,fD:0.3,fS:0,aD:0.35,aS:0.1,aR:0.2},''],
  ['Organ Whiskers','KEYS','keys',{trim:-2.9,aSaw:0,aPulse:1,aPW:0.5,bSaw:0,bPulse:1,bPW:0.5,bOct:1,bFine:0.02,mixB:0.45,cutoff:0.75,res:0,envAmt:0,aA:0.02,aS:1,aR:0.2,lfoShape:0,lfoRate:0.62,lfoAmt:0.04,lfoFreq:1},''],
  ['Rave Piano','KEYS','keys',{trim:1.8,aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.12,bOct:1,mixB:0.4,cutoff:0.68,res:0.1,envAmt:0.25,fD:0.45,fS:0.1,aD:0.55,aS:0.08,aR:0.4},'HAPPY HC'],
  ['Trance Pluck','PLUCK','pluck',{trim:2.1,bFine:0.1,cutoff:0.36,res:0.38,envAmt:0.62,fA:0,fD:0.38,fS:0,fR:0.38,aA:0,aD:0.42,aS:0,aR:0.42,drift:0.25},'TRANCE'],
  ['Chord Pounce','CHORD','stab',{trim:-0.6,vmode:5,bFine:0.08,cutoff:0.4,res:0.3,envAmt:0.5,fD:0.4,fS:0.1,aA:0,aD:0.45,aS:0.3,aR:0.4},''],
  ['Rave Stab','CHORD','stab',{trim:-2.2,vmode:5,bSaw:0,bPulse:1,bPW:0.4,cutoff:0.5,res:0.25,envAmt:0.45,fD:0.36,fS:0.1,aD:0.42,aS:0.15,aR:0.3},'HAPPY HC'],
- ['Happy Pluck','PLUCK','pluck',{layers:2,trim:1.8,vmode:4,uniVoices:3,uniDetune:0.18,cutoff:0.42,res:0.3,envAmt:0.6,fD:0.35,fS:0.05,aD:0.4,aS:0,aR:0.35},'HAPPY HC'],
+ ['Happy Pluck','PLUCK','pluck',{layers:2,trim:2.8,vmode:4,uniVoices:3,uniDetune:0.18,cutoff:0.42,res:0.3,envAmt:0.6,fD:0.35,fS:0.05,aD:0.4,aS:0,aR:0.35},'HAPPY HC'],
  ['Outrun Arp','PLUCK','arp',{trim:11.3,aSaw:0,aPulse:1,aPW:0.4,bFine:0.05,cutoff:0.45,res:0.35,envAmt:0.5,fD:0.32,fS:0.05,aD:0.38,aS:0.1,aR:0.3},'SYNTHWAVE'],
  ['Neon Rain Arp','PLUCK','arp',{trim:9.6,aSaw:0,aPulse:1,aPW:0.2,bSaw:0,bPulse:1,bPW:0.6,bFine:0.08,mixN:0.05,cutoff:0.38,res:0.55,envAmt:0.55,fD:0.3,fS:0,aD:0.36,aS:0,aR:0.32},'CYBERPUNK'],
- ['Marimba Cat','PLUCK','arp',{trim:9.9,aSaw:0,aTri:1,bSaw:0,bPulse:1,bOct:1,mixB:0.2,cutoff:0.5,res:0.15,envAmt:0.35,fD:0.35,fS:0,aD:0.45,aS:0,aR:0.4},''],
+ ['Marimba Cat','PLUCK','arp',{trim:10.5,aSaw:0,aTri:1,bSaw:0,bPulse:1,bOct:1,mixB:0.2,cutoff:0.5,res:0.15,envAmt:0.35,fD:0.35,fS:0,aD:0.45,aS:0,aR:0.4},''],
  ['Glass Pluck','PLUCK','pluck',{trim:5.5,aSaw:0,aTri:1,bSaw:0,bPulse:1,bFreq:19,pmOscB:0.2,pmDestA:1,mixB:0,cutoff:0.7,res:0.2,envAmt:0.2,fD:0.4,fS:0,aD:0.42,aS:0,aR:0.4},'TRANCE'],
  ['Harp of Lights','PLUCK','arp',{trim:10.9,aSaw:0,aTri:1,bFine:0.06,mixB:0.3,cutoff:0.55,res:0.25,envAmt:0.4,fD:0.4,fS:0,aD:0.5,aS:0,aR:0.5,drift:0.4},''],
- ['Sync Scratch','LEAD','lead',{trim:4,vmode:4,uniVoices:3,uniDetune:0.2,mixA:0.9,mixB:0.2,sync:1,aFreq:7,pmFenv:0.45,pmDestA:1,fA:0,fD:0.45,fS:0.2,cutoff:0.72,res:0.25,envAmt:0.2,aA:0.05,aS:0.95,aR:0.35,glide:0.12},''],
- ['Nine Lives Lead','LEAD','lead',{layers:3,trim:2.1,vmode:4,uniVoices:8,uniDetune:0.35,uniSpread:0.85,bFine:0,cutoff:0.78,res:0.15,envAmt:0.15,fA:0.2,fD:0.5,fS:0.6,aA:0.1,aS:1,aR:0.45,glide:0.08},'TRANCE'],
- ['Uplifting Lead','LEAD','lead',{layers:3,layerOct:1,trim:2.9,vmode:4,uniVoices:8,uniDetune:0.3,uniSpread:1,bFine:0,bOct:1,mixB:0.35,cutoff:0.84,res:0.1,envAmt:0.08,aA:0.05,aS:1,aR:0.4,lfoShape:0,lfoRate:0.6,lfoAmt:0.04,lfoFreq:1},'TRANCE'],
- ['Rave Kitten Lead','LEAD','lead',{layers:3,trim:2.1,vmode:4,uniVoices:6,uniDetune:0.3,uniSpread:0.8,bOct:1,mixB:0.4,cutoff:0.82,res:0.1,envAmt:0.1,aA:0.02,aS:1,aR:0.3,glide:0.05},'HAPPY HC'],
- ['Hoover Cat','LEAD','hoover',{layers:4,layerSub:1,trim:2.5,vmode:4,uniVoices:6,uniDetune:0.45,uniSpread:0.9,aPulse:1,aPW:0.25,bOct:-1,pmFenv:0.12,pmDestA:1,fA:0.3,fD:0.5,fS:0,cutoff:0.65,res:0.15,envAmt:0.1,lfoShape:0,lfoRate:0.55,lfoAmt:0.5,lfoPW:1,glide:0.2,aS:1,aR:0.4},'HAPPY HC'],
+ ['Sync Scratch','LEAD','lead',{trim:3.6,vmode:4,uniVoices:3,uniDetune:0.2,mixA:0.9,mixB:0.2,sync:1,aFreq:7,pmFenv:0.45,pmDestA:1,fA:0,fD:0.45,fS:0.2,cutoff:0.72,res:0.25,envAmt:0.2,aA:0.05,aS:0.95,aR:0.35,glide:0.12},''],
+ ['Nine Lives Lead','LEAD','lead',{layers:3,trim:0.1,vmode:4,uniVoices:8,uniDetune:0.35,uniSpread:0.85,bFine:0,cutoff:0.78,res:0.15,envAmt:0.15,fA:0.2,fD:0.5,fS:0.6,aA:0.1,aS:1,aR:0.45,glide:0.08},'TRANCE'],
+ ['Uplifting Lead','LEAD','lead',{layers:3,layerOct:1,trim:1,vmode:4,uniVoices:8,uniDetune:0.3,uniSpread:1,bFine:0,bOct:1,mixB:0.35,cutoff:0.84,res:0.1,envAmt:0.08,aA:0.05,aS:1,aR:0.4,lfoShape:0,lfoRate:0.6,lfoAmt:0.04,lfoFreq:1},'TRANCE'],
+ ['Rave Kitten Lead','LEAD','lead',{layers:3,trim:0.5,vmode:4,uniVoices:6,uniDetune:0.3,uniSpread:0.8,bOct:1,mixB:0.4,cutoff:0.82,res:0.1,envAmt:0.1,aA:0.02,aS:1,aR:0.3,glide:0.05},'HAPPY HC'],
+ ['Hoover Cat','LEAD','hoover',{layers:4,layerSub:1,trim:0.2,vmode:4,uniVoices:6,uniDetune:0.45,uniSpread:0.9,aPulse:1,aPW:0.25,bOct:-1,pmFenv:0.12,pmDestA:1,fA:0.3,fD:0.5,fS:0,cutoff:0.65,res:0.15,envAmt:0.1,lfoShape:0,lfoRate:0.55,lfoAmt:0.5,lfoPW:1,glide:0.2,aS:1,aR:0.4},'HAPPY HC'],
  ['Outrun Lead','LEAD','lead',{layers:3,trim:9.3,aSaw:1,aPulse:1,aPW:0.45,bFine:0.08,cutoff:0.62,res:0.25,envAmt:0.2,fA:0.2,fD:0.5,fS:0.6,aA:0.05,aS:1,aR:0.4,lfoShape:0,lfoRate:0.6,lfoAmt:0.05,lfoFreq:1,glide:0.08},'SYNTHWAVE'],
- ['Netrunner','LEAD','lead',{trim:9.4,vmode:4,uniVoices:2,uniDetune:0.1,sync:1,aFreq:12,pmFenv:0.35,pmDestA:1,mixB:0.15,fD:0.5,fS:0.25,cutoff:0.7,res:0.35,envAmt:0.15,aS:1,aR:0.35,lfoShape:1,lfoRate:0.5,lfoAmt:0.2,lfoFilt:1},'CYBERPUNK'],
+ ['Netrunner','LEAD','lead',{trim:8.8,vmode:4,uniVoices:2,uniDetune:0.1,sync:1,aFreq:12,pmFenv:0.35,pmDestA:1,mixB:0.15,fD:0.5,fS:0.25,cutoff:0.7,res:0.35,envAmt:0.15,aS:1,aR:0.35,lfoShape:1,lfoRate:0.5,lfoAmt:0.2,lfoFilt:1},'CYBERPUNK'],
  ['Arcade Paw','LEAD','lead',{trim:8.6,aSaw:0,aPulse:1,aPW:0.5,bSaw:0,bPulse:1,bPW:0.25,bOct:1,mixB:0.3,cutoff:0.9,res:0,envAmt:0,aA:0,aS:1,aR:0.2},''],
  ['Moonlight Mew','LEAD','lead',{trim:9.7,aSaw:0,aTri:1,bSaw:0,bTri:1,bFine:0.05,cutoff:0.7,res:0.1,envAmt:0,aA:0.25,aS:1,aR:0.5,lfoShape:0,lfoRate:0.58,lfoAmt:0.07,lfoFreq:1,glide:0.12},''],
  ['Whistle Tail','LEAD','lead',{trim:22.2,mixA:0.05,mixB:0,cutoff:0.62,res:1,envAmt:0.2,kbd:1,aA:0.4,aS:1,aR:0.6,lfoShape:0,lfoRate:0.55,lfoAmt:0.06,lfoFilt:1},''],
- ['Deep Purr Bass','BASS','bass',{layers:2,layerSub:1,trim:6,vmode:4,uniVoices:2,uniDetune:0.08,uniSpread:0.2,bSaw:0,bPulse:1,bPW:0.5,bOct:-1,mixB:0.7,cutoff:0.32,res:0.32,envAmt:0.45,fA:0,fD:0.4,fS:0.15,aA:0,aD:0.5,aS:0.85,aR:0.25},''],
+ ['Deep Purr Bass','BASS','bass',{layers:2,layerSub:1,trim:5.4,vmode:4,uniVoices:2,uniDetune:0.08,uniSpread:0.2,bSaw:0,bPulse:1,bPW:0.5,bOct:-1,mixB:0.7,cutoff:0.32,res:0.32,envAmt:0.45,fA:0,fD:0.4,fS:0.15,aA:0,aD:0.5,aS:0.85,aR:0.25},''],
  ['Acid Kitten','BASS','acid',{trim:11.1,vmode:2,mixB:0,cutoff:0.28,res:0.78,envAmt:0.62,fD:0.36,fS:0,aA:0,aD:0.5,aS:0.9,aR:0.28,glide:0.1},''],
  ['Night Runner Bass','BASS','bass',{trim:8.7,bSaw:0,bPulse:1,bOct:-1,mixB:0.6,cutoff:0.35,res:0.3,envAmt:0.4,fD:0.35,fS:0.2,aD:0.5,aS:0.9,aR:0.2},'SYNTHWAVE'],
  ['Grid Growl','BASS','bass',{trim:10,bOct:-1,pmOscB:0.25,pmDestA:0,pmDestF:1,mixB:0.5,cutoff:0.3,res:0.5,envAmt:0.45,fD:0.38,fS:0.2,aS:0.9,aR:0.2,lfoShape:3,lfoMode:1,lfoRate:0.6,lfoAmt:0.3,lfoFilt:1},'CYBERPUNK'],
- ['Chrome Reese','BASS','bass',{layers:3,layerSub:1,trim:4.5,vmode:4,uniVoices:4,uniDetune:0.25,uniSpread:0.4,bFine:0,cutoff:0.4,res:0.2,envAmt:0.1,aS:1,aR:0.2,drift:0.4},'CYBERPUNK'],
+ ['Chrome Reese','BASS','bass',{layers:3,layerSub:1,trim:3.3,vmode:4,uniVoices:4,uniDetune:0.25,uniSpread:0.4,bFine:0,cutoff:0.4,res:0.2,envAmt:0.1,aS:1,aR:0.2,drift:0.4},'CYBERPUNK'],
  ['Sub Paw','BASS','bass',{trim:11.9,aSaw:0,aTri:1,bSaw:0,bPulse:1,bOct:-1,mixB:0.25,cutoff:0.3,res:0,envAmt:0.1,aS:1,aR:0.2},''],
  ['Bouncy Bass','BASS','bass',{layers:2,trim:10.7,bOct:-1,mixB:0.4,cutoff:0.3,res:0.25,envAmt:0.55,fD:0.3,fS:0.05,aD:0.35,aS:0.4,aR:0.15},'HAPPY HC'],
  ['Rolling Bass','BASS','bass',{layers:2,trim:11.1,bOct:-1,mixB:0.35,cutoff:0.32,res:0.3,envAmt:0.5,fD:0.28,fS:0,aD:0.33,aS:0,aR:0.18},'TRANCE'],
@@ -826,14 +830,14 @@ el('div','position:absolute;left:30px;top:222px;font-size:8.5px;font-weight:800;
 pbtn(60,240,'FREQ A',C.pink,'pmDestA','<b>Poly Mod to Osc A pitch.</b>');pbtn(148,240,'FILTER',C.pink,'pmDestF','<b>Poly Mod to the filter cutoff.</b>');
 el('div','position:absolute;left:30px;top:292px;font-size:8.5px;font-weight:800;letter-spacing:.2em;color:#FF7BB1','VOICE MODE');
 const VM=['POLY','MONO','LEGATO','UNISON','STACK','CHORD'];
-const VMT=['<b>Poly.</b> Normal polyphony: every key gets its own voice.','<b>Mono.</b> One note at a time, last note wins, envelopes retrigger. Release a key and the one still held plays again.','<b>Legato.</b> Mono, but playing a new note while another is held does not retrigger the envelopes. Add Glide for slides.','<b>Unison.</b> Mono, and the Voices knob worth of detuned, spread voices all play that one note. The classic fat lead or bass.','<b>Stack.</b> Poly, and every note you play gets its own stack of detuned voices, so chords stay chords and get fat, and it switches on 3 oscillator layers inside each voice. Pick 2x, 4x or 8x below, or use the Voices knob. A stack of 8 uses 8 of your voices per note, so raise Poly to 32 or 64 in settings for big chords.','<b>Chord.</b> Plays a remembered chord from every key: hold a chord, then click CHORD to capture it.'];
+const VMT=['<b>Poly.</b> Normal polyphony: every key gets its own voice.','<b>Mono.</b> One note at a time, last note wins, envelopes retrigger. Release a key and the one still held plays again.','<b>Legato.</b> Mono, but playing a new note while another is held does not retrigger the envelopes. Add Glide for slides.','<b>Unison.</b> Mono, and the Voices knob worth of detuned, spread voices all play that one note. The classic fat lead or bass.','<b>Stack.</b> Poly, and every note you play gets its own stack of detuned voices, so chords stay chords and get fat, and it switches on 3 oscillator layers inside each voice. Pick 2x, 4x, 8x or 16x below: the bigger the number, the wider the detune, the more layers and the fatter it gets. A stack of 8 uses 8 of your voices per note, so raise Poly (up to 256) in settings for big chords.','<b>Chord.</b> Plays a remembered chord from every key: hold a chord, then click CHORD to capture it.'];
 const vmB=[];
 VM.forEach((nm,i)=>{const x=30+(i%3)*50,y=306+Math.floor(i/3)*19;
  const d=el("div",`position:absolute;left:${x}px;top:${y}px;width:46px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,nm);
  d.addEventListener('pointerdown',()=>{startAudio();setVM(i);});tip(d,VMT[i]);vmB.push(d);});
 const stB=[];
-[2,4,8].forEach((n,i)=>{const d=el("div",`position:absolute;left:${30+i*50}px;top:346px;width:46px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,n+'x');
- d.addEventListener('pointerdown',()=>{startAudio();if(S.vmode!==4)setVM(4);setParam('uniVoices',n);toast(S.vmode===4?stackMsg():'UNISON '+n+'x');});tip(d,'<b>Stack '+n+'x.</b> '+n+' voices on every note. Quick setting for the Voices knob, which also works for Unison.');stB.push([d,n]);});
+[2,4,8,16].forEach((n,i)=>{const d=el("div",`position:absolute;left:${30+i*37}px;top:346px;width:33px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,n+'x');
+ d.addEventListener('pointerdown',()=>{startAudio();if(S.vmode!==4)setVM(4);setParam('uniVoices',n);setParam('layers',n<=2?2:n<=4?3:4);toast(S.vmode===4?stackMsg():'UNISON '+n+'x');});tip(d,'<b>Stack '+n+'x.</b> '+n+' voices on every note. Quick setting for the Voices knob, which also works for Unison.');stB.push([d,n]);});
 function drawVM(){vmB.forEach((d,i)=>{const on=S.vmode===i;d.style.color=on?'#FF1383':'#BDF9EB';d.style.boxShadow=on?'0 0 8px #FF138388,inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px #FF1383':'0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12)';});
  stB.forEach(([d,n])=>{const on=(S.vmode===4||S.vmode===3)&&Math.round(S.uniVoices)===n;d.style.color=on?'#FF1383':(S.vmode===4?'#BDF9EB':'#7d7a88');d.style.boxShadow=on?'0 0 8px #FF138388,inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px #FF1383':'0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12)';});}
 function setVM(i){if(i===5){const h=[...heldUI].sort((a,b)=>a-b);if(h.length>1){const iv=h.map(n=>n-h[0]);send({type:'chord',iv});toast('Chord memory: '+h.length+' notes captured');}}
@@ -1050,10 +1054,10 @@ function drawScope(){const g=og,W=SC.W,H=SC.H,top=SC.top,bot=SC.bot,mid=(top+bot
  [['OSC A ',C.orange],[wn(S.aSaw,S.aTri,S.aPulse,S.aPW),C.ice],['  +  ',C.rose],['OSC B ',C.purple],[wn(S.bSaw,S.bTri,S.bPulse,S.bPW),C.ice],
   [(S.pmFenv>0.005||S.pmOscB>0.005)?'   POLY MOD → '+[S.pmDestA&&'FREQ A',S.pmDestF&&'FILTER'].filter(Boolean).join('+'):'',C.pink]].forEach(([s,c])=>{g.fillStyle=c;g.fillText(s,tx,8);tx+=g.measureText(s).width;});
  // voices
- const poly=S.poly,act=Math.min(poly,meterMsg.active||0),cols=poly/2,sp=Math.min(10,170/cols),xs=W-14-cols*sp;
+ const poly=S.poly,act=Math.min(poly,meterMsg.active||0),nd=Math.min(poly,64),lit=Math.round(act/poly*nd),cols=nd/2,sp=Math.min(10,170/cols),xs=W-14-cols*sp;
  g.font='800 9px Inter,sans-serif';g.textAlign='right';g.fillStyle=C.teal;g.fillText('VOICES',xs-8,4);g.fillStyle=C.ice;g.fillText(act+' / '+poly,xs-8,15);g.textAlign='left';
- for(let i=0;i<poly;i++){const x=xs+(i%cols)*sp+sp/2,y=10+Math.floor(i/cols)*9;g.beginPath();g.arc(x,y,Math.min(2.8,sp*0.32),0,7);
-  if(i<act){g.save();g.shadowColor=C.teal;g.shadowBlur=6;g.fillStyle=C.mint;g.fill();g.restore();}else{g.fillStyle='#0d2622';g.fill();}}
+ for(let i=0;i<nd;i++){const x=xs+(i%cols)*sp+sp/2,y=10+Math.floor(i/cols)*9;g.beginPath();g.arc(x,y,Math.min(2.8,sp*0.32),0,7);
+  if(i<lit){g.save();g.shadowColor=C.teal;g.shadowBlur=6;g.fillStyle=C.mint;g.fill();g.restore();}else{g.fillStyle='#0d2622';g.fill();}}
  g.font='700 8px "DejaVu Sans Mono",ui-monospace,monospace';g.textBaseline='alphabetic';g.fillStyle='rgba(108,201,245,.75)';g.fillText('+1',x0+3,top+9);g.fillText(' 0',x0+3,mid+10);g.fillText('-1',x0+3,bot-3);
  const nn=12*Math.log2(hz/440)+69,nm=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((Math.round(nn)%12)+12)%12]+(Math.floor(Math.round(nn)/12)-1);
  g.fillStyle=C.yellow;g.textAlign='right';g.fillText((live?nm+'  '+hz.toFixed(1)+' Hz   ':'PREVIEW   ')+'SYNC '+(S.sync?'ON':'OFF')+'   DETUNE B '+(S.bFine>=0?'+':'')+Math.round(S.bFine*100)+' ct',x1-4,bot-3);g.textAlign='left';
@@ -1144,7 +1148,8 @@ SAVE.addEventListener('click',()=>{const b=cur.bank||1,free=(()=>{for(let n=1;n<
  d.querySelector('#sx').addEventListener('click',closeOV);
  d.querySelector('#sv').addEventListener('click',()=>{const n=Math.min(999,Math.max(1,parseInt(d.querySelector('#ss').value)||1));const name=sn.value.trim()||'My Sound';closeOV();cur.cat=scat;saveTo(sb,n,name);});});
 GEAR.addEventListener('click',()=>{const d=openOV(`<h4>SETTINGS</h4>
- <div class="row"><label>POLYPHONY</label><span class="seg" id="pp">${[8,16,32,64].map(v=>`<span data-v="${v}" class="${S.poly===v?'on':''}">${v}</span>`).join('')}</span></div>
+ <div class="row"><label>POLYPHONY</label><span class="seg" id="pp">${[8,16,32,64,128,256].map(v=>`<span data-v="${v}" class="${S.poly===v?'on':''}">${v}</span>`).join('')}</span></div>
+  <div class="row"><label></label><span style="font-size:10px;color:#9aa0b4;line-height:1.35">128 and 256 are for big stacks. This browser demo runs on one CPU core and may crackle above about 40 voices with layers; ECO (2x) helps. The plugin build will be much lighter.</span></div>
  <div class="row"><label>MASTER TUNE</label><input type="range" id="mt" min="-100" max="100" value="${S.tune}"><span id="mtv" style="color:#BDF9EB">${S.tune} ct</span></div>
  <div class="row"><label>VELOCITY</label><input type="range" id="vs" min="0" max="100" value="${Math.round(S.velSens*100)}"><span id="vsv" style="color:#BDF9EB">${Math.round(S.velSens*100)}%</span></div>
  <div class="row"><label>TEMPO (PAGE)</label><input type="range" id="bp" min="70" max="180" value="${S.bpm}"><span id="bpv" style="color:#BDF9EB">${S.bpm} BPM</span></div>
