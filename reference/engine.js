@@ -72,6 +72,17 @@ class PawEngine {
     if (k === 'hold' && !v) { this.latched = []; this.releaseNotHeld(); }
     if (k === 'arp' || k === 'seq') this.allOff(true);
   }
+  // Overload guard: called about 30 times a second with the measured CPU load (1 = the whole audio budget).
+  // Stays quiet normally. If the load stays above 85% for about 0.7 s it drops to ECO 2x, then halves the voice limit, so a heavy patch can never choke the browser.
+  guard(ld) {
+    this.hot = ld > 0.85 ? (this.hot || 0) + 1 : Math.max(0, (this.hot || 0) - 2);
+    if (this.hot > 20) {
+      this.hot = 0;
+      if (this.P.os === 4) { this.set('os', 2); return 'eco'; }
+      const p = this.P.poly; if (p > 8) { const n = Math.max(8, p >> 1); this.set('poly', n); return 'poly:' + n; }
+    }
+    return '';
+  }
   // ---------- mapping helpers ----------
   tms(x) { return 0.001 * Math.pow(10000, Math.pow(Math.max(0, x), 0.6)); } // 1 ms .. 10 s, more travel in the musical middle
   lfoHz() { return 0.05 * Math.pow(600, this.P.lfoRate); } // 0.05 .. 30 Hz
