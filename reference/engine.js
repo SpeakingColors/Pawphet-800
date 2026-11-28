@@ -12,7 +12,7 @@ class PawEngine {
     this.defaults = {
       pmFenv:0, pmOscB:0, pmDestA:1, pmDestF:0, vmode:0,
       lfoRate:0.36, lfoAmt:0.0, lfoShape:1, lfoFreq:1, lfoPW:1, lfoFilt:0, lfoMode:0,
-      glide:0, drift:0.3, uniVoices:6, uniDetune:0.32, uniSpread:0.7,
+      glide:0, drift:0.3, uniVoices:6, uniDetune:0.32, uniSpread:0.7, layers:1, layerOct:0, layerSub:0,
       arp:0, seq:0, hold:0, arpMode:2, arpOct:2, arpGate:0.62, arpRate:2, bpm:128,
       aFreq:0, aPW:0.5, aSaw:1, aTri:0, aPulse:0, sync:0, aOct:0, aFine:0,
       bFreq:0, bPW:0.38, bSaw:0, bTri:0, bPulse:1, bKbd:1, bFine:0.07, bOct:0,
@@ -44,7 +44,7 @@ class PawEngine {
     return { on:false, gate:false, note:60, key:60, vel:1, pitch:60, target:60, age:0,
       pA:Math.random(), pB:Math.random(), triA:0, triB:0,
       s1:0, s2:0, s3:0, s4:0, fe:0, fst:0, ae:0, ast:0,
-      fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
+      lA:new Float64Array(3), lB:new Float64Array(3), tA:new Float64Array(3), tB:new Float64Array(3), fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
   }
   scopeHz() { let lo = 999; for (const v of this.voices) if (v.on && v.gate && !v.steal && v.note < lo) lo = v.note; return lo < 999 ? 440 * Math.pow(2, (lo + this.P.aFreq + 12 * this.P.aOct - 69) / 12) : this.lastHz; }
   rand() { this.rng = (this.rng * 1664525 + 1013904223) >>> 0; return this.rng / 4294967296; }
@@ -159,7 +159,7 @@ class PawEngine {
     if (fresh) {
       v.pitch = glide ? (this.lastNote !== undefined ? this.lastNote : note) : note;
       v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.triA = 0; v.triB = 0;
-      v.pA = this.rand(); v.pB = this.rand();
+      v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 3; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
       v.cutRnd = (this.rand() - 0.5) * 0.6; v.dRnd = this.rand() * 6.28;
       v.tolA = this.rand() - 0.5; v.tolB = this.rand() - 0.5; v.tolT = this.rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0;
       v.fade = 1; v.steal = false; v.on = true;
@@ -260,6 +260,20 @@ class PawEngine {
     const pmDestA = P.pmDestA, pmDestF = P.pmDestF, pmB = pmDestA ? S.pmOscB * 30 / 12 : 0, pmBF = pmDestF ? S.pmOscB * 2 : 0;
     const mixA = S.mixA, mixB = S.mixB, mixN = S.mixN * 0.6;
     const piOS = Math.PI / fsOS, velS = P.velSens, kSlew = 1 - Math.exp(-2 * Math.PI * 16000 / fsOS);
+    // oscillator layers: extra detuned / octave copies of both oscillators inside every voice (cheap, one filter per voice).
+    // Layer gains glide in and out (10 ms) so changing LAYERS never clicks.
+    const NLt = Math.min(3, Math.max(0, Math.round(P.layers) - 1));
+    const lr = this.lr || (this.lr = new Float64Array(3)), lg = this.lg || (this.lg = new Float64Array(3)), lw = this.lw || (this.lw = new Float64Array(3));
+    const dc = 4 + S.uniDetune * 36, ex = [];
+    if (P.layerOct) ex.push(1200 + dc * 0.5);
+    if (P.layerSub) ex.push(-1200 - dc * 0.5);
+    ex.push(dc, -dc, dc * 2);
+    let NL = 0, w2s = 0;
+    for (let l = 0; l < 3; l++) {
+      lg[l] += ((l < NLt ? 1 : 0) - lg[l]) * sm; if (lg[l] < 0.0005 && l >= NLt) lg[l] = 0;
+      lr[l] = exp2(ex[l] / 1200); lw[l] = 0.8 * lg[l]; w2s += lw[l] * lw[l]; if (lg[l] > 0) NL = l + 1;
+    }
+    const lNorm = 1 / Math.sqrt(1 + w2s);
     const vs = this.voices;
     const osL = this.osL, osR = this.osR, NB = m * OS;
     if (!this.mixL || this.mixL.length < 16 * OS) { this.mixL = new Float64Array(16 * 8); this.mixR = new Float64Array(16 * 8); }
@@ -288,6 +302,7 @@ class PawEngine {
       const ampBase = (1 - velS + velS * v.vel) * v.g * 0.42;
       let gl = 1, gr = 1;
       if (v.pan !== 0 && S.uniSpread > 0.001) { const a = (v.pan * S.uniSpread + 1) * 0.785398; gl = Math.cos(a) * 1.4142; gr = Math.sin(a) * 1.4142; stereo = true; }
+      const lA = v.lA, lB = v.lB, tA = v.tA, tB = v.tB;
       let aPend = v.aPend || 0, lpA = v.lpA || 0, lpB = v.lpB || 0;
       let s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast || 0;
       const tf = 1 + v.tolT * S.drift * 0.08, fAcv = Math.min(1, fAc * tf), fDcv = Math.min(1, fDc * tf), aDcv = Math.min(1, aDc / tf);
@@ -310,7 +325,14 @@ class PawEngine {
           if (bSaw) bo += 2 * pb - 1 - blep(pb, dtB);
           if (bPul) bo += (pb < pwB ? 1 : -1) + blep(pb, dtB) - blep(frac(pb - pwB + 1), dtB);
           if (bTri) { tb = tb * 0.9995 + ((pb < 0.5 ? 1 : -1) + blep(pb, dtB) - blep(frac(pb + 0.5), dtB)) * 4 * dtB; bo += tb; }
-          bo *= bNorm; lpB += (bo - lpB) * kSlew; bo = lpB;
+          if (NL) for (let l = 0; l < NL; l++) {
+            const dl = Math.min(0.45, dtB * lr[l]); let p = lB[l] + dl; if (p >= 1) p -= 1; lB[l] = p; let w = 0;
+            if (bSaw) w += 2 * p - 1 - blep(p, dl);
+            if (bPul) w += (p < pwB ? 1 : -1) + blep(p, dl) - blep(frac(p - pwB + 1), dl);
+            if (bTri) { const t = tB[l] * 0.9995 + ((p < 0.5 ? 1 : -1) + blep(p, dl) - blep(frac(p + 0.5), dl)) * 4 * dl; tB[l] = t; w += t; }
+            bo += w * lw[l];
+          }
+          bo *= bNorm * lNorm; lpB += (bo - lpB) * kSlew; bo = lpB;
           let dtA = pmB !== 0 ? fA1 * exp2(pmB * bPrev) : fA1; if (dtA > 0.45) dtA = 0.45;
           const paPrev = pa;
           pa += dtA;
@@ -330,6 +352,17 @@ class PawEngine {
           }
           // one-sample delay so the sync correction can reach the sample before the reset
           const aOut = (aPend + prevCorr) * aNorm; aPend = ao; ao = aOut;
+          if (NL && !sync) {
+            let sumL = 0;
+            for (let l = 0; l < NL; l++) {
+              const dl = Math.min(0.45, dtA * lr[l]); let p = lA[l] + dl; if (p >= 1) p -= 1; lA[l] = p; let w = 0;
+              if (aSaw) w += 2 * p - 1 - blep(p, dl);
+              if (aPul) w += (p < pwA ? 1 : -1) + blep(p, dl) - blep(frac(p - pwA + 1), dl);
+              if (aTri) { const t = tA[l] * 0.9995 + ((p < 0.5 ? 1 : -1) + blep(p, dl) - blep(frac(p + 0.5), dl)) * 4 * dl; tA[l] = t; w += t; }
+              sumL += w * lw[l];
+            }
+            ao = (ao + sumL * aNorm) * lNorm;
+          }
           if (sync) { cAB += ao * bo; cAA += ao * ao; cBB += bo * bo; }
           ao *= pol0 + polStep * (i * OS + o);
           lpA += (ao - lpA) * kSlew; ao = lpA;
