@@ -673,7 +673,10 @@ let meterMsg={pkL:0,pkR:0,clipL:0,clipR:0,active:0,hz:130.8},gotMeter=0;
 async function startAudio(){
  if(started)return;started=true;
  try{
-  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  const AC=window.AudioContext||window.webkitAudioContext;
+  try{ctx=new AC({latencyHint:'interactive'});}catch(e){ctx=new AC();}
+  // Safari only allows audio to start inside the click or key press itself: resume and play a silent buffer right now, before any await
+  try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{});const ub=ctx.createBuffer(1,1,22050),us=ctx.createBufferSource();us.buffer=ub;us.connect(ctx.destination);us.start(0);}catch(e){}
   const src=document.getElementById('engineSrc').textContent+`
 class PawProc extends AudioWorkletProcessor{constructor(){super();this.e=new PawEngine(sampleRate);this.c=0;
  this.port.onmessage=ev=>{const m=ev.data,e=this.e;
@@ -686,9 +689,8 @@ class PawProc extends AudioWorkletProcessor{constructor(){super();this.e=new Paw
   return true;}}
 registerProcessor('pawphet',PawProc);`;
   let ok=false;
-  try{const url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));await ctx.audioWorklet.addModule(url);
-   node=new AudioWorkletNode(ctx,'pawphet',{numberOfInputs:0,outputChannelCount:[2]});node.port.onmessage=ev=>{gotMeter=1;meterMsg=ev.data;onMeter(ev.data);};ok=true;}catch(e){ok=false;}
-  if(!ok){ // fallback: same engine on the page thread
+  const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+  const makeFallback=()=>{ // same engine on the page thread
    const Eng=new Function(document.getElementById('engineSrc').textContent+';return PawEngine;')();const e=new Eng(ctx.sampleRate);let c=0;
    const sp=ctx.createScriptProcessor(1024,0,2);
    sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i+=128)e.render(L.subarray(i,i+128),R.subarray(i,i+128),128);
@@ -696,19 +698,26 @@ registerProcessor('pawphet',PawProc);`;
    const handle=m=>{if(m.type==='p')e.set(m.k,m.v);else if(m.type==='on')e.keyOn(m.n,m.vel);else if(m.type==='off')e.keyOff(m.n);
     else if(m.type==='panic')e.panic();else if(m.type==='demo'){if(m.ev){e.panic();e.demo={ev:m.ev,len:m.len};e.demoT=0;e.demoIdx=0;e.demoOn=[];}else{e.demo=null;for(const o of e.demoOn)e.keyOff(o[0]);e.demoOn=[];}}
     else if(m.type==='steps'){e.seqSteps=m.steps;e.seqPos=0;}else if(m.type==='chord'){e.chord=m.iv;}};
-   node={port:{postMessage:handle},connect:(d)=>sp.connect(d)};
-  }
+   return {port:{postMessage:handle},connect:(d)=>sp.connect(d),disconnect:()=>{try{sp.disconnect();}catch(x){}}};};
+  const attach=n=>{node=n;n.connect(ctx.destination);n.connect(an);for(const k in S)n.port.postMessage({type:'p',k,v:S[k]});};
   an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;
-  node.connect(ctx.destination);node.connect(an);
-  for(const k in S)node.port.postMessage({type:'p',k,v:S[k]});
+  let wk=null;
+  try{const url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));await withTimeout(ctx.audioWorklet.addModule(url),3000);
+   wk=new AudioWorkletNode(ctx,'pawphet',{numberOfInputs:0,outputChannelCount:[2]});wk.port.onmessage=ev=>{gotMeter=1;meterMsg=ev.data;onMeter(ev.data);};ok=true;}catch(e){ok=false;wk=null;}
+  attach(ok?wk:makeFallback());
   while(pending.length)node.port.postMessage(pending.shift());
-  if(ctx.state!=='running')await ctx.resume();
-  document.getElementById('hint').textContent='Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz, '+ctx.state+'). Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.';
-  setTimeout(()=>{if(!gotMeter){document.getElementById('hint').textContent='The audio engine is not answering (state: '+ctx.state+', '+(ok?'worklet':'fallback')+'). Click the page once, then press a key. If it stays silent, tell me this line.';}},3000);
-  ctx.onstatechange=()=>{if(ctx.state!=='running'){document.getElementById('hint').textContent='Browser paused the audio ('+ctx.state+'). Click the page to resume.';try{ctx.resume();}catch(e){}}};
+  try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{});}catch(e){}
+  const say=t=>{document.getElementById('hint').textContent=t;};
+  say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz, '+ctx.state+'). Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.');
+  // if the worklet never answers (some browsers), switch to the same engine on the page thread
+  setTimeout(()=>{if(!gotMeter){if(ok){try{node.disconnect();}catch(x){}ok=false;attach(makeFallback());say('Audio switched to compatibility mode ('+ctx.state+'). Click the page once, then press a key.');}
+   else say('The audio engine is not answering (state: '+ctx.state+'). Click the page once, then press a key.');}},2500);
+  ctx.onstatechange=()=>{if(ctx.state!=='running'){say('Browser paused the audio ('+ctx.state+'). Click the page to resume.');}else say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz). Computer keys: A W S E D F T G Y H U J K.');};
   try{if(navigator.requestMIDIAccess){const ma=await navigator.requestMIDIAccess();const hook=()=>ma.inputs.forEach(inp=>inp.onmidimessage=midi);hook();ma.onstatechange=hook;}}catch(e){}
  }catch(err){document.getElementById('hint').textContent='Audio could not start here: '+err.message;started=false;}
 }
+function unlockAudio(){if(!started){startAudio();return;}if(ctx&&ctx.state!=='running'){try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{});}catch(e){}}}
+['click','pointerup','mouseup','touchend','keydown'].forEach(ev=>window.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
 function midi(e){const [st,d1,d2]=e.data;const c=st&0xf0;if(c===0x90&&d2>0)noteOn(d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))noteOff(d1);}
 const heldUI=new Set();
 function noteOn(n,vel=0.85){startAudio();if(heldUI.has(n))return;heldUI.add(n);send({type:'on',n,vel});kbShow(n,true);
