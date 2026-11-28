@@ -3,23 +3,180 @@
 // 2x or 4x oversampled voices, ZDF ladder with soft feedback saturation,
 // exponential analog-style envelopes, 10 ms parameter smoothing, 3 ms steal fades,
 // Kaiser FIR decimation, smooth-knee safety clip after the meter tap.
+// ---------- FX chain: drive, chorus, ping-pong delay, reverb, OTT, lookahead limiter ----------
+// Everything is off by default (old sounds are unchanged). Order: drive, chorus, delay, reverb, OTT, limiter.
+const FX_DIVS = [0.25, 0.5, 0.75, 1, 1.5, 2];                        // delay time in beats: 1/16, 1/8, 1/8., 1/4, 1/4., 1/2
+const FX_KEYS = ['drive','choMix','choRate','choDepth','dlyMix','dlyDiv','dlyFb','dlyTone','revMix','revSize','revDamp','revPre','revLow','ottAmt'];
+class PawFx {
+  constructor(sr) {
+    this.sr = sr;
+    const z = n => new Float32Array(n);
+    // drive (ADAA tanh)
+    this.dx1 = [0, 0]; this.dy = 0;
+    // chorus
+    this.choN = Math.ceil(0.05 * sr); this.choL = z(this.choN); this.choR = z(this.choN); this.choW = 0; this.choPh = 0;
+    // delay
+    this.dN = Math.ceil(2.6 * sr); this.dL = z(this.dN); this.dR = z(this.dN); this.dW = 0; this.dT = 0.25 * 60 / 128 * sr; this.dLp = [0, 0];
+    // reverb: 4-line FDN, input pre-delay and two allpass diffusers
+    const k = sr / 44100;
+    this.rBase = [1087, 1283, 1559, 1823].map(v => v * k);
+    this.rMax = this.rBase.map(v => Math.ceil(v * 1.5 + 40));
+    this.rBuf = this.rMax.map(n => z(n)); this.rPos = [0, 0, 0, 0]; this.rLp = [0, 0, 0, 0];
+    this.rPreN = Math.ceil(0.1 * sr); this.rPre = z(this.rPreN); this.rPreW = 0;
+    this.apN = [Math.round(142 * k), Math.round(107 * k)]; this.apB = this.apN.map(n => z(n)); this.apP = [0, 0];
+    this.rHp = [0, 0]; this.rPh = [0, 0.7, 1.9, 3.1];
+    // OTT: 3 bands
+    this.ott = null; this.ottInit();
+    // limiter
+    this.la = Math.max(8, Math.round(0.0015 * sr)); this.limL = z(this.la); this.limR = z(this.la); this.limG = new Float32Array(this.la).fill(1);
+    this.limMin = new Float32Array(this.la).fill(1); this.limPos = 0; this.limSum = this.la; this.limOut = 1;
+    this.relC = 1 - Math.exp(-1 / (0.08 * sr));
+    this.dHold = 0; this.rTail = 0; this.dIn = 0; this.dOut = 0; this.dG = 1; this.rmsC = 1 - Math.exp(-1 / (0.25 * sr));
+    this.sm = {}; for (const key of FX_KEYS) this.sm[key] = 0;
+    this.lat = this.la;
+  }
+  // 4th order Linkwitz-Riley (two cascaded Butterworth biquads), low and high
+  static lr(f, sr, high) {
+    const w = 2 * Math.PI * f / sr, c = Math.cos(w), s = Math.sin(w), a = s / Math.SQRT2;
+    const a0 = 1 + a, b = high ? [(1 + c) / 2, -(1 + c), (1 + c) / 2] : [(1 - c) / 2, 1 - c, (1 - c) / 2];
+    if (high) { b[0] = (1 + c) / 2; b[1] = -(1 + c); b[2] = (1 + c) / 2; }
+    return { b0: b[0] / a0, b1: b[1] / a0, b2: b[2] / a0, a1: -2 * c / a0, a2: (1 - a) / a0, z: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+  }
+  static lc(v) { const a = Math.abs(v); return a + Math.log(1 + Math.exp(-2 * a)) - 0.6931471805599453; }
+  static sat(o, u, c) { const d = u - o.dx1[c]; const y = Math.abs(d) < 1e-4 ? Math.tanh(0.5 * (u + o.dx1[c])) : (PawFx.lc(u) - PawFx.lc(o.dx1[c])) / d; o.dx1[c] = u; return y; }
+  static bq(f, x, ch, st) { // transposed direct form II, st = 0 or 1 (two stages), ch = 0/1
+    const z = f.z[ch * 2 + st]; const y = f.b0 * x + z[0]; z[0] = f.b1 * x - f.a1 * y + z[1]; z[1] = f.b2 * x - f.a2 * y; return y;
+  }
+  ottInit() {
+    const sr = this.sr, mk = (f, h) => ({ f1: PawFx.lr(f, sr, h), f2: PawFx.lr(f, sr, h) });
+    this.ott = { lo1: mk(130, false), hi1: mk(130, true), lo2: mk(2800, false), hi2: mk(2800, true), apLo: mk(2800, false), apHi: mk(2800, true),
+      env: [0, 0, 0], gain: [0, 0, 0], aA: 1 - Math.exp(-1 / (0.002 * sr)), aR: [0.15, 0.09, 0.06].map(t => 1 - Math.exp(-1 / (t * sr))) };
+  }
+  run(inL, inR, m, P, S) {          // processes m samples in place; reads FX_KEYS from S (smoothed) and bpm from P
+    const sr = this.sr;
+    const sm = 1 - Math.exp(-m / (0.012 * sr)); const sk = this.sm;
+    for (const key of FX_KEYS) sk[key] += (S[key] - sk[key]) * sm;
+    sk.dlyDiv = S.dlyDiv;
+    const drive = sk.drive, choMix = sk.choMix, dlyMix = sk.dlyMix, revMix = sk.revMix, ott = sk.ottAmt;
+    // fixed per-block coefficients
+    const g = 1 + 9 * drive, dWet = Math.min(1, drive * 4);
+    const choHz = 0.1 * Math.pow(30, sk.choRate), choInc = choHz / sr, choDepth = (0.0008 + 0.0038 * sk.choDepth) * sr, choBase = 0.0115 * sr;
+    const beats = FX_DIVS[Math.min(5, Math.max(0, Math.round(sk.dlyDiv)))], dTarget = Math.min(this.dN - 4, beats * 60 / P.bpm * sr);
+    const dFb = 0.9 * sk.dlyFb, dLpC = 1 - Math.exp(-2 * Math.PI * (1500 * Math.pow(8, sk.dlyTone)) / sr);
+    const size = sk.revSize, rtLen = 0.6 + 0.9 * size, rt60 = 0.4 + 7 * Math.pow(size, 1.7);
+    const rg = this.rBase.map(v => Math.pow(10, -3 * (v * rtLen) / (rt60 * sr)));
+    const rLpC = 1 - Math.exp(-2 * Math.PI * (14000 * Math.pow(0.12, sk.revDamp)) / sr);
+    const preS = Math.round(sk.revPre * 0.08 * sr), hpC = 1 - Math.exp(-2 * Math.PI * (20 * Math.pow(30, sk.revLow)) / sr);
+    const O = this.ott;
+    const drOn = drive > 0.001, choOn = choMix > 0.001, dlOn = dlyMix > 0.001, rvOn = revMix > 0.001 || this.rTail > 0, otOn = ott > 0.001;
+    this.rTail = revMix > 0.001 ? sr * 4 : Math.max(0, (this.rTail || 0) - m);
+    for (let i = 0; i < m; i++) {
+      let l = inL[i], r = inR[i];
+      // --- drive (first order ADAA tanh, level compensated, DC blocked by the master high-pass) ---
+      if (drOn) {
+        const wl0 = PawFx.sat(this, l * g, 0), wr0 = PawFx.sat(this, r * g, 1);
+        this.dIn += (0.5 * (l * l + r * r) - this.dIn) * this.rmsC; this.dOut += (0.5 * (wl0 * wl0 + wr0 * wr0) - this.dOut) * this.rmsC;
+        const tg = this.dOut > 1e-10 && this.dIn > 1e-10 ? Math.min(1.5, Math.max(0.2, Math.sqrt(this.dIn / this.dOut))) : 1; this.dG += (tg - this.dG) * 0.0005;
+        const wl = wl0 * this.dG, wr = wr0 * this.dG; l += (wl - l) * dWet; r += (wr - r) * dWet;
+      }
+      // --- chorus ---
+      if (choOn) {
+        this.choL[this.choW] = l; this.choR[this.choW] = r;
+        this.choPh += choInc; if (this.choPh >= 1) this.choPh -= 1;
+        const rd = (buf, ph) => { const d = choBase + choDepth * Math.sin(6.283185307 * ph); let p = this.choW - d; if (p < 0) p += this.choN; const i0 = Math.floor(p), f = p - i0, i1 = i0 + 1 >= this.choN ? 0 : i0 + 1; return buf[i0] * (1 - f) + buf[i1] * f; };
+        const wl = 0.675 * (rd(this.choL, this.choPh) + rd(this.choR, this.choPh + 0.5)), wr = 0.675 * (rd(this.choR, this.choPh + 0.25) + rd(this.choL, this.choPh + 0.75));
+        this.choW = this.choW + 1 === this.choN ? 0 : this.choW + 1;
+        l += (wl - l) * choMix * 0.7 + 0 ; r += (wr - r) * choMix * 0.7;
+      }
+      // --- ping-pong delay (mono in, taps cross over, feedback damped) ---
+      if (dlOn || this.dHold > 0) {
+        this.dT += (dTarget - this.dT) * 0.0006;
+        let p = this.dW - this.dT; if (p < 0) p += this.dN; const i0 = Math.floor(p), f = p - i0, i1 = i0 + 1 >= this.dN ? 0 : i0 + 1;
+        let tl = this.dL[i0] * (1 - f) + this.dL[i1] * f, tr = this.dR[i0] * (1 - f) + this.dR[i1] * f;
+        this.dLp[0] += (tl - this.dLp[0]) * dLpC; this.dLp[1] += (tr - this.dLp[1]) * dLpC; tl = this.dLp[0]; tr = this.dLp[1];
+        const mono = 0.5 * (l + r);
+        this.dL[this.dW] = mono * dlyMix + tr * dFb; this.dR[this.dW] = tl * dFb;   // left line gets the input, then right feeds left
+        this.dW = this.dW + 1 === this.dN ? 0 : this.dW + 1;
+        l += tl * 1.0; r += tr * 1.0;
+        this.dHold = dlOn ? sr * 6 : Math.max(0, (this.dHold || 0) - 1);
+      }
+      // --- reverb ---
+      if (rvOn) {
+        let x = 0.5 * (l + r);
+        this.rPre[this.rPreW] = x; let pp = this.rPreW - preS; if (pp < 0) pp += this.rPreN; x = this.rPre[pp]; this.rPreW = this.rPreW + 1 === this.rPreN ? 0 : this.rPreW + 1;
+        for (let a = 0; a < 2; a++) { const b = this.apB[a], n = this.apN[a], q = this.apP[a], bz = b[q], y = -0.6 * x + bz; b[q] = x + 0.6 * y; this.apP[a] = q + 1 === n ? 0 : q + 1; x = y; }
+        const o = [0, 0, 0, 0];
+        for (let k = 0; k < 4; k++) {
+          const n = this.rMax[k], len = this.rBase[k] * rtLen + 14 * Math.sin(this.rPh[k]); this.rPh[k] += 6.283185307 * (0.11 + 0.05 * k) / sr;
+          let q = this.rPos[k] - len; while (q < 0) q += n; const i0 = Math.floor(q), f = q - i0, i1 = i0 + 1 >= n ? 0 : i0 + 1; o[k] = this.rBuf[k][i0] * (1 - f) + this.rBuf[k][i1] * f;
+        }
+        const h0 = 0.5 * (o[0] + o[1] + o[2] + o[3]), h1 = 0.5 * (o[0] - o[1] + o[2] - o[3]), h2 = 0.5 * (o[0] + o[1] - o[2] - o[3]), h3 = 0.5 * (o[0] - o[1] - o[2] + o[3]);
+        const mix = [h0, h1, h2, h3];
+        for (let k = 0; k < 4; k++) {
+          let v = mix[k] * rg[k]; this.rLp[k] += (v - this.rLp[k]) * rLpC; v = this.rLp[k];
+          this.rBuf[k][this.rPos[k]] = v + x * 0.5; this.rPos[k] = this.rPos[k] + 1 === this.rMax[k] ? 0 : this.rPos[k] + 1;
+        }
+        let wl = 0.5 * (o[0] - o[1] + o[2] - o[3]), wr = 0.5 * (o[0] + o[1] - o[2] - o[3]);
+        this.rHp[0] += (wl - this.rHp[0]) * hpC; this.rHp[1] += (wr - this.rHp[1]) * hpC; wl -= this.rHp[0]; wr -= this.rHp[1];
+        l += wl * revMix * 1.6; r += wr * revMix * 1.6;
+      }
+      // --- OTT: three bands, each with downward and upward compression, blended with the aligned dry ---
+      if (otOn) {
+        const B = PawFx.bq, pr = PawFx.lr;
+        const split = (x, c) => {
+          let lo = B(O.lo1.f1, B(O.lo1.f2, x, c, 1), c, 0), hi = B(O.hi1.f1, B(O.hi1.f2, x, c, 1), c, 0);   // note: stage order uses z slots 0 and 1
+          const mlo = B(O.lo2.f1, B(O.lo2.f2, hi, c, 1), c, 0), mhi = B(O.hi2.f1, B(O.hi2.f2, hi, c, 1), c, 0);
+          const aplo = B(O.apLo.f1, B(O.apLo.f2, lo, c, 1), c, 0) + B(O.apHi.f1, B(O.apHi.f2, lo, c, 1), c, 0);
+          return [aplo, mlo, mhi];
+        };
+        const bl = split(l, 0), br = split(r, 1);
+        let oL = 0, oR = 0, dL = 0, dR = 0;
+        for (let b = 0; b < 3; b++) {
+          const pk = Math.max(Math.abs(bl[b]), Math.abs(br[b])); const e = O.env[b]; O.env[b] += (pk - e) * (pk > e ? O.aA : O.aR[b]);
+          const db = 20 * Math.log10(O.env[b] + 1e-9); let gd = 0;
+          if (db > -16) gd = -(db + 16) * 0.75; else if (db > -62) gd = Math.min(18, (-16 - db) * 0.6) * Math.min(1, (db + 62) / 12);
+          O.gain[b] += (gd - O.gain[b]) * 0.01;
+          const gl = Math.pow(10, O.gain[b] / 20) * (b === 0 ? 1.15 : b === 1 ? 1.0 : 1.2);
+          oL += bl[b] * gl; oR += br[b] * gl; dL += bl[b]; dR += br[b];
+        }
+        l = dL + (oL - dL) * ott; r = dR + (oR - dR) * ott;
+      }
+      inL[i] = l; inR[i] = r;
+    }
+    // --- lookahead limiter (always on): ceiling -0.3 dBFS, 1.5 ms lookahead, 80 ms release; reports la samples of latency ---
+    const C = 0.966, la = this.la;
+    for (let i = 0; i < m; i++) {
+      const p = this.limPos, l = inL[i], r = inR[i];
+      const need = Math.min(1, C / Math.max(Math.abs(l), Math.abs(r), 1e-9));
+      this.limL[p] = l; this.limR[p] = r; this.limG[p] = need;
+      let mn = 1; for (let k = 0; k < la; k++) { const v = this.limG[k]; if (v < mn) mn = v; }
+      this.limSum += mn - this.limMin[p]; this.limMin[p] = mn;
+      const box = this.limSum / la;
+      this.limOut = box < this.limOut ? box : this.limOut + (box - this.limOut) * this.relC;
+      const q = p + 1 === la ? 0 : p + 1;            // oldest sample = the delayed one
+      inL[i] = this.limL[q] * this.limOut; inR[i] = this.limR[q] * this.limOut;
+      this.limPos = q;
+    }
+  }
+}
 class PawEngine {
   constructor(sr) {
     this.sr = sr;
     this.P = {};               // target params
     this.S = {};               // smoothed params
-    this.smoothKeys = ['pmFenv','pmOscB','lfoAmt','aPW','bPW','mixA','mixB','mixN','cutoff','res','envAmt','kbd','volume','uniDetune','uniSpread','drift','aFine','bFine'];
+    this.smoothKeys = ['pmFenv','pmOscB','lfoAmt','aPW','bPW','mixA','mixB','mixN','cutoff','res','envAmt','kbd','volume','uniDetune','uniSpread','drift','aFine','bFine','pwmA','pwmB'];
     this.defaults = {
       pmFenv:0, pmOscB:0, pmDestA:1, pmDestF:0, vmode:0,
       lfoRate:0.36, lfoAmt:0.0, lfoShape:1, lfoFreq:1, lfoPW:1, lfoFilt:0, lfoMode:0,
       glide:0, drift:0.3, uniVoices:6, uniDetune:0.32, uniSpread:0.7, layers:1, layerOct:0, layerSub:0,
       arp:0, seq:0, hold:0, arpMode:2, arpOct:2, arpGate:0.62, arpRate:2, bpm:128,
-      aFreq:0, aPW:0.5, aSaw:1, aTri:0, aPulse:0, sync:0, aOct:0, aFine:0,
+      aFreq:0, aPW:0.5, pwmA:0, pwmB:0, aSaw:1, aTri:0, aPulse:0, sync:0, aOct:0, aFine:0,
       bFreq:0, bPW:0.38, bSaw:0, bTri:0, bPulse:1, bKbd:1, bFine:0.07, bOct:0,
       mixA:0.62, mixB:0.5, mixN:0,
       cutoff:0.58, res:0.3, envAmt:0.36, kbd:0.5,
       fA:0.3, fD:0.52, fS:0.35, fR:0.5, aA:0.18, aD:0.45, aS:0.75, aR:0.58,
-      volume:0.7, trim:0, poly:32, tune:0, velSens:0.55, os:4
+      volume:0.7, trim:0, poly:32, tune:0, velSens:0.55, os:4,
+      drive:0, choMix:0, choRate:0.35, choDepth:0.5, dlyMix:0, dlyDiv:1, dlyFb:0.35, dlyTone:0.6, revMix:0, revSize:0.55, revDamp:0.4, revPre:0.1, revLow:0.3, ottAmt:0
     };
     for (const k in this.defaults) { this.P[k] = this.defaults[k]; this.S[k] = this.defaults[k]; }
     this.maxPool = 272;
@@ -32,6 +189,7 @@ class PawEngine {
     this.lfoPh = 0; this.lfoSH = 0; this.lfoOut = 0; this.lfoSmooth = 0;
     this.rng = 22222;
     this.peakL = 0; this.peakR = 0; this.clipL = 0; this.clipR = 0;
+    this.fx = new PawFx(sr); this.fxL = new Float64Array(16); this.fxR = new Float64Array(16);
     this.dcL = 0; this.dcR = 0; this.dcxL = 0; this.dcxR = 0;
     this.lastHz = 130.81;
     this.sAB = 0; this.sAA = 0; this.sBB = 0; this.syncPolT = 1; this.syncPol = 1;
@@ -313,7 +471,7 @@ class PawEngine {
       const pBst = (P.bKbd ? base : 24 + tune + lfoPitch) + P.bFreq + 12 * P.bOct + S.bFine + v.tolB * S.drift * 0.05;
       const fA0 = 440 * exp2((pAst - 69) / 12) / fsOS;
       const dtB = Math.min(0.45, 440 * exp2((pBst - 69) / 12) / fsOS);
-      const pwA = Math.min(0.95, Math.max(0.05, S.aPW + lfoPW)), pwB = Math.min(0.95, Math.max(0.05, S.bPW + lfoPW));
+      const pwA = Math.min(0.95, Math.max(0.05, S.aPW + lfoPW + S.pwmA * 0.42 * this.lfoSmooth)), pwB = Math.min(0.95, Math.max(0.05, S.bPW + lfoPW + S.pwmB * 0.42 * this.lfoSmooth));
       const kt = S.kbd * (v.pitch - 60);
       const ampBase = (1 - velS + velS * v.vel) * v.g * 0.42;
       let gl = 1, gr = 1;
@@ -431,7 +589,11 @@ class PawEngine {
       else { for (let t = 0; t < N; t++) yl += fir[t] * bufL[b0 + t]; yr = yl; }
       const dl = yl - this.dcxL + 0.9995 * this.dcL; this.dcxL = yl; this.dcL = dl;
       const dr = yr - this.dcxR + 0.9995 * this.dcR; this.dcxR = yr; this.dcR = dr;
-      const ol = dl * mg, or = dr * mg, al = Math.abs(ol), ar = Math.abs(or);
+      this.fxL[i] = dl * mg; this.fxR[i] = dr * mg;
+    }
+    this.fx.run(this.fxL, this.fxR, m, P, P);
+    for (let i = 0; i < m; i++) {
+      const ol = this.fxL[i], or = this.fxR[i], al = Math.abs(ol), ar = Math.abs(or);
       if (al > pkL) pkL = al; if (ar > pkR) pkR = ar;
       if (al > 1) this.clipL = 1; if (ar > 1) this.clipR = 1;
       L[i0 + i] = softClip(ol); R[i0 + i] = softClip(or);
