@@ -46,7 +46,9 @@ jobs:
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; if echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then sed -i.bak -E "s/^(project\([A-Za-z0-9_]+ VERSION )[0-9.]+/\1$ver/" CMakeLists.txt; rm -f CMakeLists.txt.bak; fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release --parallel 4
+          set +e
+          cmake --build build --config Release --parallel 4 2>&1 | tee build.log; code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then grep -E "error C|error:|fatal error|LNK" build.log | head -10 | while IFS= read -r l; do echo "::error::${l:0:300}"; done; exit "$code"; fi
       - name: Stage files
         run: |
           mkdir -p stage/vst3
@@ -138,7 +140,7 @@ jobs:
           echo "--- files in the extension:"; find build-dir/files -name "*.vst3" -maxdepth 6 | head
           n=$(find build-dir/files -name "*.vst3" | wc -l); [ "$n" -gt 0 ] || { echo "no .vst3 in the extension"; find build-dir/files | head -40; exit 1; }
           mkdir -p out
-          flatpak build-bundle --runtime repo "out/$NAME-flatpak-${{ matrix.runtime }}.flatpak" "org.freedesktop.LinuxAudio.Plugins.$NAME" "${{ matrix.runtime }}"
+          flatpak build-bundle --runtime repo "out/$NAME-flatpak-${{ matrix.runtime }}.flatpak" "org.freedesktop.LinuxAudio.Plugins.Pawphet800" "${{ matrix.runtime }}"
           ) 2>&1 | tee flatpak.log
       - name: Show errors
         if: failure()
