@@ -89,7 +89,7 @@ input[type=range]{accent-color:#FF1383;width:180px}
   <span id="demoSel"></span><span id="demoVar"></span>
   <button class="tbb" id="octDn">OCT −</button><button class="tbb" id="octUp">OCT +</button>
   <button class="tbb" id="panicBtn">PANIC</button>
-  <span class="hint" id="hint">Tap a key or Play to start the sound. Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.</span>
+  <span class="hint" id="hint">Tap a key or Play to start the sound. Computer keys: A W S E D F T G Y H U J K O L P. MIDI keyboards work where the browser allows.</span>
  </div>
  <div id="kb"></div>
 </div>
@@ -562,7 +562,8 @@ function softClip(x) { // identity below knee, smooth to 1.0 above
 }
 
 </script>
-<script>// Pawphet-800 factory presets (bank A). Own sounds, made for this synth.
+<script>function masterGain(v){return v*v*1.43*(v>0.7?Math.pow(10,6*((v-0.7)/0.3)/20):1);}
+// Pawphet-800 factory presets (bank A). Own sounds, made for this synth.
 // [name, category, demo, params, genre]
 const INIT = {pmFenv:0,pmOscB:0,pmDestA:1,pmDestF:0,vmode:0,layers:1,layerOct:0,layerSub:0,lfoRate:0.36,lfoAmt:0,lfoShape:1,lfoFreq:0,lfoPW:0,lfoFilt:0,lfoMode:0,
  glide:0,drift:0.3,uniVoices:6,uniDetune:0.32,uniSpread:0.7,aFreq:0,aPW:0.5,aSaw:1,aTri:0,aPulse:0,sync:0,aOct:0,aFine:0,
@@ -722,11 +723,11 @@ registerProcessor('pawphet',PawProc);`;
   while(pending.length)node.port.postMessage(pending.shift());
   try{const r=ctx.resume();if(r&&r.catch)r.catch(()=>{});}catch(e){}
   const say=t=>{document.getElementById('hint').textContent=t;};
-  say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz, '+ctx.state+'). Computer keys: A W S E D F T G Y H U J K. MIDI keyboards work where the browser allows.');
+  say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz, '+ctx.state+'). Computer keys: A W S E D F T G Y H U J K O L P. MIDI keyboards work where the browser allows.');
   // if the worklet never answers (some browsers), switch to the same engine on the page thread
   setTimeout(()=>{if(!gotMeter){if(ok){try{node.disconnect();}catch(x){}ok=false;attach(makeFallback());say('Audio switched to compatibility mode ('+ctx.state+'). Click the page once, then press a key.');}
    else say('The audio engine is not answering (state: '+ctx.state+'). Click the page once, then press a key.');}},2500);
-  ctx.onstatechange=()=>{if(ctx.state!=='running'){say('Browser paused the audio ('+ctx.state+'). Click the page to resume.');}else say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz). Computer keys: A W S E D F T G Y H U J K.');};
+  ctx.onstatechange=()=>{if(ctx.state!=='running'){say('Browser paused the audio ('+ctx.state+'). Click the page to resume.');}else say('Sound on ('+(ok?'worklet':'fallback')+', '+Math.round(ctx.sampleRate)+' Hz). Computer keys: A W S E D F T G Y H U J K O L P.');};
   try{if(navigator.requestMIDIAccess){const ma=await navigator.requestMIDIAccess();const hook=()=>ma.inputs.forEach(inp=>inp.onmidimessage=midi);hook();ma.onstatechange=hook;}}catch(e){}
  }catch(err){document.getElementById('hint').textContent='Audio could not start here: '+err.message;started=false;}
 }
