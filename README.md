@@ -17,6 +17,7 @@ See the [Releases](https://github.com/SpeakingColors/Pawphet-800/releases) page:
 - FX page: drive trio, 8-band EQ (dynamic and saturation per band), opto leveller, chorus, delay (5 types), reverb (6 types, shimmer, Lexicat hall), OTT, multiband compressor and an always-on lookahead limiter (-0.3 dB ceiling). Module presets and 16 rack presets. Effects are saved with each sound. Values are starting points, not tuned by ear yet.
 - Pulse width mod (LFO) knobs on both oscillators.
 - 1105 factory sounds in banks A to J (all checked to sound different), 4 user banks K to N, favorites, search over every bank, program numbers 1 to 1280 on the keypad.
+- Export and import: save one sound or a whole bank as a small .json file (EXPORT SOUND, EXPORT BANK in the preset browser) and load it back with IMPORT into a user bank K to N. The plugin and the playable page use the same files.
 - Resizable window, hover help on every control, stereo output meter in dB
 
 ## Folders

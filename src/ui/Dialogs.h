@@ -73,6 +73,10 @@ public:
         makeButton ("CLOSE", { panel.getRight() - 98, panel.getBottom() - 40, 80, 26 }, [this] { if (onClose) onClose(); });
         info.setBounds (lx, panel.getBottom() - 40, 700, 26); info.setColour (juce::Label::textColourId, col::ice.withAlpha (.6f)); info.setFont (juce::FontOptions (11.f));
         info.setText ("Click a sound to load it, double click to load and close. Click the star to add or remove a favorite.", juce::dontSendNotification); addAndMakeVisible (info);
+        const int fy = y + 28 + kBanks * 25 + 44;
+        makeButton ("EXPORT SOUND", { x, fy, 190, 26 }, [this] { exportSound(); });
+        makeButton ("EXPORT BANK", { x, fy + 32, 190, 26 }, [this] { exportBank(); });
+        makeButton ("IMPORT", { x, fy + 64, 190, 26 }, [this] { importFile(); });
         bank_ = proc.cur.bank; refill();
     }
     juce::String label (int b) const
@@ -121,6 +125,59 @@ private:
     }
     void listBoxItemDoubleClicked (int r, const juce::MouseEvent& e) override { if (e.x > list.getWidth() - 44) return; load (r); if (onClose) onClose(); }
     void load (int r) { if (r >= 0 && r < (int) rows.size()) { proc.loadPreset (rows[(size_t) r].bank, rows[(size_t) r].num); onLoaded(); list.repaint(); } }
+
+    // ---- export / import: same JSON files as the playable page ----
+    std::unique_ptr<juce::FileChooser> chooser;
+    static juce::String safeName (const juce::String& n) { auto s = n.retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-").trim(); return s.isEmpty() ? juce::String ("Pawphet sound") : s; }
+    static juce::File startDir() { return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory); }
+    void say (const juce::String& t) { info.setText (t, juce::dontSendNotification); }
+    void saveText (const juce::String& fileName, const juce::String& text)
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Save as", startDir().getChildFile (fileName), "*.json");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+            [this, text] (const juce::FileChooser& fc)
+            {
+                auto f = fc.getResult(); if (f == juce::File()) return;
+                if (! f.hasFileExtension ("json")) f = f.withFileExtension ("json");
+                say (f.replaceWithText (text) ? "Saved " + f.getFileName() : "Could not write " + f.getFileName());
+            });
+    }
+    void exportSound()
+    {
+        auto e = proc.snapshot (proc.cur.num, proc.cur.name.isEmpty() ? juce::String ("My Sound") : proc.cur.name, proc.cur.cat.isEmpty() ? juce::String ("USER") : proc.cur.cat);
+        e.genre = proc.cur.genre;
+        saveText (safeName (e.name) + ".pawphet.json", PresetStore::soundJson (e));
+    }
+    void exportBank()
+    {
+        const int b = (bank_ >= 0 && bank_ < kBanks) ? bank_ : proc.cur.bank;
+        if (proc.store.list (b).empty()) { say ("Bank " + juce::String::charToString (bankLetters[b]) + " is empty"); return; }
+        saveText ("Pawphet-800 bank " + juce::String::charToString (bankLetters[b]) + " " + safeName (bankName (b)) + ".json", proc.store.bankJson (b));
+    }
+    void importFile()
+    {
+        const int b = isUserBank (bank_) ? bank_ : isUserBank (proc.cur.bank) ? proc.cur.bank : kFactoryBanks;
+        chooser = std::make_unique<juce::FileChooser> ("Import into bank " + juce::String::charToString (bankLetters[b]), startDir(), "*.json;*.txt");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, b] (const juce::FileChooser& fc)
+        {
+            auto f = fc.getResult(); if (! f.existsAsFile()) return;
+            if (f.getSize() > 4000000) { say ("That file is too big for a sound or bank"); return; }
+            const auto text = f.loadFileAsString();
+            auto finish = [this, b, text] (bool replace)
+            {
+                int first = 0; say (proc.store.importText (text, b, first, replace));
+                if (first > 0) { bank_ = b; proc.loadPreset (b, first); onLoaded(); }
+                refill();
+            };
+            if (const int c = proc.store.clashes (text, b); c > 0)
+            {
+                juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "Import bank",
+                    "Bank " + juce::String::charToString (bankLetters[b]) + " already has sounds in " + juce::String (c) + " of these slots. Replace them?",
+                    "Replace", "Keep mine", this, juce::ModalCallbackFunction::create ([finish] (int r) { finish (r == 1); }));
+            }
+            else finish (true);
+        });
+    }
 };
 
 // ---------------- save dialog ----------------

@@ -59,6 +59,24 @@ int main()
     p.setParamEngineValue ("e1on", 0);
     // favorites
     { const bool was = p.store.isFav (0, 3); p.store.toggleFav (0, 3); CHECK (p.store.isFav (0, 3) != was, "favorite toggles"); p.store.toggleFav (0, 3); }
+    // export and import (sound and bank files)
+    {
+        auto bankTxt = p.store.bankJson (2); int first = 0;
+        const auto msg = p.store.importText (bankTxt, 12, first, true);
+        std::printf ("      %s\n", msg.toRawUTF8());
+        const auto* a = p.store.find (2, 128); const auto* b = p.store.find (12, 128);
+        bool same = a && b && a->name == b->name; if (same) { auto ea = PresetStore::expand (*a), eb = PresetStore::expand (*b); same = ea == eb; }
+        CHECK (same && p.store.list (12).size() == p.store.list (2).size(), "bank export and import round trip");
+        CHECK (p.store.clashes (bankTxt, 12) == 128, "import sees clashing slots");
+        auto e = p.snapshot (1, "Round Trip", "LEAD"); const auto snd = PresetStore::soundJson (e);
+        const auto msg2 = p.store.importText ("PAWPHET-800 SOUND " + snd, 13, first, true);
+        std::printf ("      %s\n", msg2.toRawUTF8());
+        const auto* c = p.store.find (13, first); bool same2 = c && c->name == "Round Trip"; if (same2) { auto x = PresetStore::expand (*c), y = PresetStore::expand (e); same2 = x.size() == y.size(); for (size_t i = 0; same2 && i < x.size(); ++i) same2 = x[i].first == y[i].first && std::abs (x[i].second - y[i].second) < 1e-5 * (1 + std::abs (y[i].second)); }
+        CHECK (same2, "sound export and import round trip");
+        CHECK (p.store.importText ("not json", 13, first, true).startsWith ("Not a"), "bad text is refused");
+        CHECK (p.store.importText (snd, 1, first, true).startsWith ("Pick"), "factory banks cannot be overwritten");
+        for (int bk : { 12, 13 }) { for (auto& x : p.store.list (bk)) if (! (bk == 13 && x.num == 128)) p.store.removeSound (bk, x.num); }
+    }
     // poly and quality choices
     p.setParamEngineValue ("poly", 256); CHECK ((int) p.getParamEngineValue ("poly") == 256, "polyphony 256 maps through the choice");
     p.setParamEngineValue ("os", 2); CHECK ((int) p.getParamEngineValue ("os") == 2, "ECO 2x maps through the choice");

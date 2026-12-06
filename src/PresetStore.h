@@ -4,6 +4,7 @@
 #pragma once
 #include <juce_core/juce_core.h>
 #include <map>
+#include <cmath>
 #include "Parameters.h"
 
 namespace pawphet
@@ -63,6 +64,11 @@ public:
         auto& v = banks[bank]; v.erase (std::remove_if (v.begin(), v.end(), [&] (auto& x) { return x.num == e.num; }), v.end());
         v.push_back (e); write (bank);
     }
+    void removeSound (int bank, int num)
+    {
+        if (! isUserBank (bank)) return;
+        auto& v = banks[bank]; v.erase (std::remove_if (v.begin(), v.end(), [&] (auto& x) { return x.num == num; }), v.end()); write (bank);
+    }
 
     struct Hist { int bank, num; juce::String name; };
     std::vector<Hist> history;
@@ -83,6 +89,70 @@ public:
         if (it == favs.end()) favs.push_back ({ b, n }); else favs.erase (it);
         juce::Array<juce::var> a; for (auto& f : favs) a.add (juce::String (f.first) + ":" + juce::String (f.second));
         root.createDirectory(); root.getChildFile ("favorites.json").replaceWithText (juce::JSON::toString (juce::var (a)));
+    }
+
+    // ---- export / import, same JSON format as the mockup (pawphet-800-sound, pawphet-800-bank) ----
+    static juce::var entryVar (const PresetEntry& e, bool full)
+    {
+        auto* o = new juce::DynamicObject(); o->setProperty ("num", e.num); o->setProperty ("name", e.name); o->setProperty ("cat", e.cat); o->setProperty ("genre", e.genre);
+        auto* pp = new juce::DynamicObject(); for (auto& kv : full ? expand (e) : e.p) pp->setProperty (kv.first, kv.second); o->setProperty ("p", juce::var (pp));
+        return juce::var (o);
+    }
+    static juce::String soundJson (const PresetEntry& e)
+    {
+        auto v = entryVar (e, true); auto* o = v.getDynamicObject(); o->setProperty ("format", "pawphet-800-sound"); o->setProperty ("version", 1); o->removeProperty ("num");
+        return juce::JSON::toString (v);
+    }
+    juce::String bankJson (int b) const
+    {
+        auto* o = new juce::DynamicObject(); o->setProperty ("format", "pawphet-800-bank"); o->setProperty ("version", 1);
+        o->setProperty ("bank", juce::String::charToString (bankLetters[b])); o->setProperty ("name", bankName (b));
+        juce::Array<juce::var> arr; for (auto& e : list (b)) arr.add (entryVar (e, true)); o->setProperty ("presets", arr);
+        return juce::JSON::toString (juce::var (o));
+    }
+    static bool parseEntry (const juce::var& x, PresetEntry& e)
+    {
+        if (! x.isObject()) return false;
+        e.name = x["name"].toString().substring (0, 22); if (e.name.isEmpty()) e.name = "Imported";
+        e.cat = x["cat"].toString().toUpperCase().substring (0, 12); if (e.cat.isEmpty()) e.cat = "USER"; e.genre = x["genre"].toString().substring (0, 20);
+        e.p.clear();
+        if (auto* o = x["p"].getDynamicObject())
+            for (auto& pr : o->getProperties())
+                if ((paramIndex (pr.name.toString().toRawUTF8()) >= 0 || pr.name.toString() == "trim") && (pr.value.isDouble() || pr.value.isInt() || pr.value.isInt64()) && std::isfinite ((double) pr.value))
+                    e.p.push_back ({ pr.name.toString(), (double) pr.value });
+        return ! e.p.empty();
+    }
+    // returns a message for the user; firstNum is the slot to load afterwards (0 = nothing)
+    juce::String importText (const juce::String& text, int b, int& firstNum, bool replace)
+    {
+        firstNum = 0; if (! isUserBank (b)) return "Pick a user bank K to N";
+        auto v = juce::JSON::parse (text.trim().replace ("PAWPHET-800 SOUND", "").trim());
+        if (! v.isObject()) return "Not a Pawphet sound or bank";
+        if (v["format"].toString() == "pawphet-800-bank" || v["presets"].isArray())
+        {
+            int n = 0, i = 0;
+            if (auto* arr = v["presets"].getArray())
+                for (auto& x : *arr)
+                {
+                    PresetEntry e; ++i; if (! parseEntry (x, e)) continue; e.num = juce::jlimit (1, kSlots, x["num"].isVoid() ? i : (int) x["num"]);
+                    if (! replace && find (b, e.num)) continue;
+                    auto& bk = banks[b]; bk.erase (std::remove_if (bk.begin(), bk.end(), [&] (auto& y) { return y.num == e.num; }), bk.end()); bk.push_back (e); ++n;
+                    if (! firstNum || e.num < firstNum) firstNum = e.num; if (n >= kSlots) break;
+                }
+            if (n == 0) return "No sounds were imported";
+            write (b); return juce::String (n) + " sounds imported into bank " + juce::String::charToString (bankLetters[b]);
+        }
+        PresetEntry e; if (! parseEntry (v, e)) return "Not a Pawphet sound or bank";
+        int num = 1; while (num <= kSlots && find (b, num)) ++num;
+        if (num > kSlots) return "Bank " + juce::String::charToString (bankLetters[b]) + " is full";
+        e.num = num; banks[b].push_back (e); write (b); firstNum = num;
+        return "Imported into " + juce::String::charToString (bankLetters[b]) + juce::String (num).paddedLeft ('0', 3);
+    }
+    int clashes (const juce::String& text, int b) const
+    {
+        auto v = juce::JSON::parse (text.trim()); int c = 0, i = 0;
+        if (auto* arr = v["presets"].getArray()) for (auto& x : *arr) { ++i; if (find (b, juce::jlimit (1, kSlots, x["num"].isVoid() ? i : (int) x["num"]))) ++c; }
+        return c;
     }
 
 private:

@@ -119,6 +119,8 @@ for (let b = 0; b < 8; b++) {
 }
 console.error('fill stage added', filled);
 
+// sounds pinned to a fixed slot (for example ones rebuilt from the owner's own presets), see reference/pinned.json
+if (fs.existsSync(path.join(root, 'reference/pinned.json'))) for (const pn of JSON.parse(fs.readFileSync(path.join(root, 'reference/pinned.json'), 'utf8'))) banks[pn.bank][pn.slot - 1] = pn.entry;
 const leveled = banks;
 const total = banks.reduce((s, b) => s + b.length, 0), dropped = dupName + dupSound + full;
 console.error(`same name ${dupName}, same sound ${dupSound}, no room ${full}, bad ${bad}`);
