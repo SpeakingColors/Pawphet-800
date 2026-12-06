@@ -13,6 +13,14 @@ const scen = {
   'fx delay+reverb': 'dlyMix 0.5\ndlyDiv 3\ndlyFb 0.5\nrevMix 0.4\nrevSize 0.7\nrevPre 0.3\non 60 0.9\nrun 0.4\noff 60\nrun 1.2',
   'fx ott+pwm': 'ottAmt 0.6\npwmA 0.5\npwmB 0.4\nlfoAmt 0.5\nlfoShape 0\naPulse 1\nbPulse 1\non 52 0.9\non 59 0.9\nrun 0.9',
   'os2 lfo': 'os 2\nlfoAmt 0.6\nlfoShape 0\nlfoFilt 1\non 60 0.8\nrun 0.8',
+  'fm linear B>A A>B': 'aSaw 0\naTri 1\nbSaw 0\nbTri 1\nbFreq 19\npmOscB 0.6\npmOscA 0.4\npmDestM 1\nfD 0.4\nfS 0.1\non 57 0.9\non 64 0.8\nrun 0.8',
+  'fm expo + sync': 'pmExp 1\nsync 1\nbFreq 7\npmOscB 0.4\npmOscA 0.3\non 45 1\nrun 0.6',
+  'matrix lfo2 menv': 'lfo2Rate 0.6\nlfo2Shape 3\nm1s 2\nm1d 6\nm1a 0.5\nm2s 5\nm2d 1\nm2a 0.3\nmeD 0.3\nm3s 6\nm3d 13\nm3a -0.4\nm4s 10\nm4d 14\nm4a 0.8\nm5s 8\nm5d 7\nm5a 0.6\non 48 0.7\non 60 0.9\nrun 0.7\noff 48\noff 60\nrun 0.3',
+  'wheels lfoFM': 'mw 0.7\nat 0.5\nbend 0.5\nm1s 7\nm1d 15\nm1a 1\nm2s 9\nm2d 8\nm2a 0.5\nlfoFM 1\nlfoAmt 0.4\npmOscB 0.3\nbFreq 12\nlfo2Mode 2\non 60 0.8\nrun 0.6',
+  'fx eq dyn sat opto': 'e1on 1\ne1ty 1\ne1g 6\ne1sa 2\ne1am 0.6\ne3on 1\ne3ty 0\ne3f 400\ne3g 4\ne3dy 1\ne3th -30\ne3dg -8\ne6on 1\ne6ty 6\ne6g 5\ne6sa 6\ne6am 0.5\ne8on 1\ne8ty 4\ne8f 9000\nopMix 0.8\nopPr 60\nopMode 1\non 48 0.9\non 55 0.9\nrun 0.8',
+  'fx delays': 'dlyMix 0.5\ndlyType 1\ndlyMod 0.6\ndlyShim 0.4\ndlyShift 12\ndlyWide 0.5\ndlyDuck 0.5\non 60 0.9\nrun 0.3\noff 60\nrun 0.6\ndlyType 4\non 64 0.9\nrun 0.5',
+  'fx reverbs': 'revMix 0.5\nrevType 0\nrevShim 0.5\non 60 0.9\nrun 0.3\noff 60\nrevType 2\nrevColor 0.5\nrun 0.3\nrevType 5\nlexMix 0.6\nlexMode 3\nrevHp 200\nrevLp 8000\non 67 0.8\nrun 0.6',
+  'fx multiband': 'dmMix 1\ndmAmt 0.7\ndmB2 0.5\ndmOut 2\nottAmt 0.4\ndrive 0.4\ntrans 0.5\nfuzz 0.3\ndrvMix 0.8\non 36 1\non 48 1\non 60 1\nrun 0.8',
 };
 let ok = true;
 for (const name in scen) {

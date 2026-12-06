@@ -57,6 +57,7 @@ struct Voice
     double lA[3] {}, lB[3] {}, tA[3] {}, tB[3] {};
     double fade = 1, fadeStep = 0, det = 0, pan = 0, dRnd = 0, cutRnd = 0, uniRnd = 0, g = 0;
     double tolA = 0, tolB = 0, tolT = 0, jit = 0, lpA = 0, lpB = 0, aPend = 0, bLast = 0, onT = 1e9;
+    double me = 0, mst = 0, nRnd = 0, dcA = 0, dcB = 0;   // mod envelope, per-note random, FM DC blockers
 };
 
 class Engine
@@ -72,7 +73,7 @@ public:
         voices.assign (maxPool, Voice());
         for (auto& v : voices) { v.pA = rand(); v.pB = rand(); }
         held.clear(); latched.clear(); monoKey = -1; monoVel = 0.85; chord = { 0, 3, 7, 10 }; age = 0;
-        lfoPh = lfoSH = lfoOut = lfoSmooth = 0; rng = 22222; peakL = peakR = 0; clipL = clipR = 0;
+        lfoPh = lfoSH = lfoOut = lfoSmooth = 0; lfo2Ph = lfo2SH = lfo2Smooth = 0; rng = 22222; peakL = peakR = 0; clipL = clipR = 0;
         dcL = dcR = dcxL = dcxR = 0; lastHz = 130.81; sAB = sAA = sBB = 0; syncPolT = 1; syncPol = 1;
         seqSteps.clear(); seqPos = 0; seqT = 0; seqNote = -1; arpPos = 0; arpT = 0; arpNote = -1;
         hasLast = false; lastNote = 60; wasStereo = 0;
@@ -147,7 +148,8 @@ public:
 private:
     static bool isSmooth (const char* k)
     {
-        static const char* keys[] = { "pmFenv","pmOscB","lfoAmt","aPW","bPW","mixA","mixB","mixN","cutoff","res","envAmt","kbd","volume","uniDetune","uniSpread","drift","aFine","bFine","pwmA","pwmB" };
+        static const char* keys[] = { "pmFenv","pmOscB","pmOscA","lfoAmt","aPW","bPW","mixA","mixB","mixN","cutoff","res","envAmt","kbd","volume","uniDetune","uniSpread","drift","aFine","bFine","pwmA","pwmB",
+                                       "m1a","m2a","m3a","m4a","m5a","m6a","m7a","m8a","mw","at","bend" };
         for (auto* s : keys) if (! std::strcmp (s, k)) return true;
         return false;
     }
@@ -180,6 +182,7 @@ private:
     void play (int n, double vel)
     {
         if ((int) P.lfoMode == 2) lfoPh = 0;
+        if ((int) P.lfo2Mode == 2) lfo2Ph = 0;
         const int mode = (int) P.vmode;
         if (mode >= 1 && mode <= 3) { monoPlay (n, vel, mode == 2); lastHz = 440 * std::pow (2.0, (n - 69) / 12.0); return; }
         if (mode == 4)
@@ -260,7 +263,7 @@ private:
         if (fresh)
         {
             v.pitch = glide ? (hasLast ? lastNote : note) : note;
-            v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.triA = 0; v.triB = 0;
+            v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.me = 0; v.triA = 0; v.triB = 0;
             v.pA = rand(); v.pB = rand();
             for (int l = 0; l < 3; ++l)
             {
@@ -269,11 +272,11 @@ private:
                 v.tA[l] = 0; v.tB[l] = 0;
             }
             v.cutRnd = (rand() - 0.5) * 0.6; v.dRnd = rand() * 6.28;
-            v.tolA = rand() - 0.5; v.tolB = rand() - 0.5; v.tolT = rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0;
+            v.tolA = rand() - 0.5; v.tolB = rand() - 0.5; v.tolT = rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0; v.dcA = 0; v.dcB = 0;
             v.fade = 1; v.steal = false; v.on = true; v.onT = 0; v.aPend = 0; v.bLast = 0; v.uniRnd = 0;
         }
         v.note = note; v.key = key; v.target = note; v.vel = vel; v.det = det; v.pan = pan; v.g = gain;
-        v.gate = true; v.fst = 0; v.ast = 0; v.age = ++age; v.uni = false; v.mono = false;
+        v.gate = true; v.fst = 0; v.ast = 0; v.mst = 0; v.nRnd = rand() * 2 - 1; v.age = ++age; v.uni = false; v.mono = false;
         if (! glide) v.pitch = note;
         lastNote = note; hasLast = true;
     }
@@ -333,7 +336,8 @@ private:
     // state
     double fsOS = 176400; std::vector<Voice> voices; std::vector<int> held, latched, chord;
     int monoKey = -1; double monoVel = 0.85; long long age = 0;
-    double lfoPh = 0, lfoSH = 0, lfoOut = 0, lfoSmooth = 0; uint32_t rng = 22222;
+    double lfoPh = 0, lfoSH = 0, lfoOut = 0, lfoSmooth = 0, lfo2Ph = 0, lfo2SH = 0, lfo2Smooth = 0; uint32_t rng = 22222;
+    int mxS[24] {}; double mxA[8] {}; int mxN = 0;
     double dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, lastHz = 130.81;
     double sAB = 0, sAA = 0, sBB = 0, syncPolT = 1, syncPol = 1;
     std::vector<int> seqSteps; int seqPos = 0, seqT = 0, seqNote = -1, arpPos = 0, arpT = 0, arpNote = -1;
@@ -349,28 +353,34 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
     const Params& p = P; Params& s = S;
     const int OS = os; const double sr_ = sr;
     const double sm = 1 - std::exp (-m / (0.010 * sr_));
-    s.pmFenv += (p.pmFenv - s.pmFenv) * sm; s.pmOscB += (p.pmOscB - s.pmOscB) * sm; s.lfoAmt += (p.lfoAmt - s.lfoAmt) * sm;
+    s.pmFenv += (p.pmFenv - s.pmFenv) * sm; s.pmOscB += (p.pmOscB - s.pmOscB) * sm; s.pmOscA += (p.pmOscA - s.pmOscA) * sm; s.lfoAmt += (p.lfoAmt - s.lfoAmt) * sm;
     s.aPW += (p.aPW - s.aPW) * sm; s.bPW += (p.bPW - s.bPW) * sm; s.mixA += (p.mixA - s.mixA) * sm; s.mixB += (p.mixB - s.mixB) * sm;
     s.mixN += (p.mixN - s.mixN) * sm; s.cutoff += (p.cutoff - s.cutoff) * sm; s.res += (p.res - s.res) * sm; s.envAmt += (p.envAmt - s.envAmt) * sm;
     s.kbd += (p.kbd - s.kbd) * sm; s.volume += (p.volume - s.volume) * sm; s.uniDetune += (p.uniDetune - s.uniDetune) * sm;
     s.uniSpread += (p.uniSpread - s.uniSpread) * sm; s.drift += (p.drift - s.drift) * sm; s.aFine += (p.aFine - s.aFine) * sm; s.bFine += (p.bFine - s.bFine) * sm; s.pwmA += (p.pwmA - s.pwmA) * sm; s.pwmB += (p.pwmB - s.pwmB) * sm;
+    s.m1a += (p.m1a - s.m1a) * sm; s.m2a += (p.m2a - s.m2a) * sm; s.m3a += (p.m3a - s.m3a) * sm; s.m4a += (p.m4a - s.m4a) * sm;
+    s.m5a += (p.m5a - s.m5a) * sm; s.m6a += (p.m6a - s.m6a) * sm; s.m7a += (p.m7a - s.m7a) * sm; s.m8a += (p.m8a - s.m8a) * sm;
+    s.mw += (p.mw - s.mw) * sm; s.at += (p.at - s.at) * sm; s.bend += (p.bend - s.bend) * sm;
 
     static const double lfoDiv[] = { 4, 2, 1, 0.5, 0.25, 0.125 };
     const double lfoInc = ((int) p.lfoMode == 1 ? (p.bpm / 60) / lfoDiv[std::min (5, (int) std::floor (p.lfoRate * 6))] : lfoHz()) / sr_;
     lfoPh += lfoInc * m; if (lfoPh >= 1) { lfoPh -= std::floor (lfoPh); lfoSH = rand() * 2 - 1; }
-    const double ph = lfoPh; double lo;
-    switch ((int) p.lfoShape)
+    auto shp = [] (int sh, double ph, double rnd) { return sh == 0 ? std::sin (6.283185307 * ph) : sh == 1 ? 1 - 4 * std::fabs (ph - 0.5) : sh == 2 ? 2 * ph - 1 : sh == 3 ? 1 - 2 * ph : sh == 4 ? (ph < 0.5 ? 1.0 : -1.0) : rnd; };
+    const double lfoSm = 1 - std::exp (-m / (0.004 * sr_));
+    lfoSmooth += (shp ((int) p.lfoShape, lfoPh, lfoSH) - lfoSmooth) * lfoSm;
+    // LFO 2 (matrix source): free 0.05 to 30 Hz, or tempo divisions
+    const double l2Inc = ((int) p.lfo2Mode == 1 ? (p.bpm / 60) / lfoDiv[std::min (5, (int) std::floor (p.lfo2Rate * 6))] : 0.05 * std::pow (600.0, p.lfo2Rate)) / sr_;
+    lfo2Ph += l2Inc * m; if (lfo2Ph >= 1) { lfo2Ph -= std::floor (lfo2Ph); lfo2SH = rand() * 2 - 1; }
+    lfo2Smooth += (shp ((int) p.lfo2Shape, lfo2Ph, lfo2SH) - lfo2Smooth) * lfoSm;
+    const double L1 = lfoSmooth, L2 = lfo2Smooth;
+    // mod matrix: active slots (source, destination, smoothed depth)
     {
-        case 0: lo = std::sin (6.283185307 * ph); break;
-        case 1: lo = 1 - 4 * std::fabs (ph - 0.5); break;
-        case 2: lo = 2 * ph - 1; break;
-        case 3: lo = 1 - 2 * ph; break;
-        case 4: lo = ph < 0.5 ? 1 : -1; break;
-        default: lo = lfoSH;
+        const double ms[8] = { p.m1s, p.m2s, p.m3s, p.m4s, p.m5s, p.m6s, p.m7s, p.m8s }, md[8] = { p.m1d, p.m2d, p.m3d, p.m4d, p.m5d, p.m6d, p.m7d, p.m8d };
+        const double ma[8] = { s.m1a, s.m2a, s.m3a, s.m4a, s.m5a, s.m6a, s.m7a, s.m8a };
+        mxN = 0;
+        for (int j = 0; j < 8; ++j) if (ms[j] > 0 && md[j] > 0 && std::fabs (ma[j]) > 1e-4) { mxS[mxN * 2] = (int) ms[j]; mxS[mxN * 2 + 1] = (int) md[j]; mxA[mxN] = ma[j]; ++mxN; }
     }
-    lfoSmooth += (lo - lfoSmooth) * (1 - std::exp (-m / (0.004 * sr_)));
-    const double lfo = lfoSmooth * s.lfoAmt;
-    const double lfoPitch = p.lfoFreq != 0 ? lfo * 2.0 : 0, lfoPW = p.lfoPW != 0 ? lfo * 0.42 : 0, lfoCut = p.lfoFilt != 0 ? lfo * 36 : 0;
+    const double meAc = 1 - std::exp (-1.25 * m / (tms (p.meA) * sr_)), meDc = 1 - std::exp (-4.6 * m / (std::max (0.001, tms (p.meD)) * sr_)), meRc = 1 - std::exp (-4.6 * m / (std::max (0.003, tms (p.meR)) * sr_));
     auto ec = [&] (double t) { return 1 - std::exp (-4.6 / (std::max (t, 0.001) * sr_)); };
     const double fAc = 1 - std::exp (-1.25 / (tms (p.fA) * sr_)), fDc = ec (tms (p.fD)), fRc = ec (tms (p.fR));
     const double aAc = 1 - std::exp (-1.25 / (tms (p.aA) * sr_)), aDc = ec (tms (p.aD)), aRc = ec (std::max (0.003, tms (p.aR)));
@@ -380,11 +390,14 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
     const double aOn = p.aSaw + p.aTri + p.aPulse, bOn = p.bSaw + p.bTri + p.bPulse;
     const double aNorm = aOn != 0 ? 1 / std::sqrt (aOn) : 0, bNorm = bOn != 0 ? 1 / std::sqrt (bOn) : 0;
     const double cutBase = 20 * std::pow (1000.0, s.cutoff);
-    const double k = 4.05 * std::pow (s.res, 1.15), comp = 1 + k * 0.42;
+    const double kG = 4.05 * std::pow (s.res, 1.15);
     const double fmax = std::min (24000.0, fsOS * 0.22);
-    const bool pmDestA = p.pmDestA != 0, pmDestF = p.pmDestF != 0;
-    const double pmB = pmDestA ? s.pmOscB * 30 / 12 : 0, pmBF = pmDestF ? s.pmOscB * 2 : 0;
-    const double mixA = s.mixA, mixB = s.mixB, mixN = s.mixN * 0.6;
+    // FM: linear through-zero by default (DC-blocked modulator, average pitch stays put); pmExp = 1 gives the classic analog
+    // exponential poly mod, which also bends the average pitch.
+    const bool pmExp = p.pmExp != 0;
+    auto fmK = [pmExp] (double x) { return pmExp ? x * 30 / 12 : 4 * x * x; };
+    const bool pmDestA = p.pmDestA != 0, pmDestF = p.pmDestF != 0, pmDestM = p.pmDestM != 0;
+    const double kDc = 1 - std::exp (-2 * M_PI * 4 / fsOS);
     const double piOS = M_PI / fsOS, velS = p.velSens, kSlew = 1 - std::exp (-2 * M_PI * 16000 / fsOS);
     const int NLt = std::min (3, std::max (0, (int) std::lround (p.layers) - 1));
     const double dc = 4 + s.uniDetune * 36;
@@ -417,20 +430,44 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
         const double drift = s.drift * (0.06 * (std::sin (v.dRnd) + 0.5 * std::sin (v.dRnd * 2.31 + vi)) + v.jit);
         const double uniDet = v.uni ? (v.det * s.uniDetune * 0.5 + v.uniRnd * s.uniDetune * 0.1
                               + (0.02 + 0.06 * s.uniDetune) * (0.65 * std::sin (v.dRnd * 0.45 + vi * 1.3) + 0.35 * std::sin (v.dRnd * 0.19 + vi * 2.7))) : 0;
-        const double base = v.pitch + tune + drift + uniDet + lfoPitch;
-        const double pAst = base + p.aFreq + 12 * p.aOct + s.aFine + v.tolA * s.drift * 0.05;
-        const double pBst = (p.bKbd != 0 ? base : 24 + tune + lfoPitch) + p.bFreq + 12 * p.bOct + s.bFine + v.tolB * s.drift * 0.05;
+        // mod envelope (per voice, control rate)
+        if (v.gate) { if (v.mst == 0) { v.me += (1.3 - v.me) * meAc; if (v.me >= 1) { v.me = 1; v.mst = 1; } } else v.me += (p.meS - v.me) * meDc; } else v.me -= v.me * meRc;
+        // matrix sums
+        double mP = 0, mPA = 0, mPB = 0, mPWA = 0, mPWB = 0, mCut = 0, mRes = 0, mFB = 0, mFA = 0, mMA = 0, mMB = 0, mN = 0, mAmp = 0, mPan = 0, mL1 = 0, mEnv = 0;
+        for (int q = 0; q < mxN; ++q)
+        {
+            const int sj = mxS[q * 2]; const double a = mxA[q];
+            const double x = a * (sj == 1 ? L1 : sj == 2 ? L2 : sj == 3 ? v.fe : sj == 4 ? v.ae : sj == 5 ? v.me : sj == 6 ? v.vel : sj == 7 ? s.mw
+                                  : sj == 8 ? std::max (-1.0, std::min (1.0, (v.pitch - 60) / 48)) : sj == 9 ? s.at : v.nRnd);
+            switch (mxS[q * 2 + 1])
+            {
+                case 1: mP += x * 24; break; case 2: mPA += x * 24; break; case 3: mPB += x * 24; break;
+                case 4: mPWA += x * 0.45; break; case 5: mPWB += x * 0.45; break; case 6: mCut += x * 60; break; case 7: mRes += x; break;
+                case 8: mFB += x; break; case 9: mFA += x; break; case 10: mMA += x; break; case 11: mMB += x; break; case 12: mN += x; break;
+                case 13: mAmp += x; break; case 14: mPan += x; break; case 15: mL1 += x; break; default: mEnv += x;
+            }
+        }
+        auto cl01 = [] (double x) { return x < 0 ? 0.0 : x > 1 ? 1.0 : x; };
+        const double la = cl01 (s.lfoAmt + mL1), lfo = L1 * la;
+        const double lfoPitch = p.lfoFreq != 0 ? lfo * 2.0 : 0, lfoPW = p.lfoPW != 0 ? lfo * 0.42 : 0, lfoCut = p.lfoFilt != 0 ? lfo * 36 : 0;
+        const double fmMul = p.lfoFM != 0 ? 1 + lfo : 1;
+        const double pmB = fmK (cl01 (s.pmOscB * fmMul + mFB)), pmAB = fmK (cl01 (s.pmOscA * fmMul + mFA)), pmBF = pmDestF ? cl01 (s.pmOscB + mFB) * 2 : 0;
+        const double mixA = cl01 (s.mixA + mMA), mixB = cl01 (s.mixB + mMB), mixN = cl01 (s.mixN + mN) * 0.6;
+        const double resV = cl01 (s.res + mRes), k = mRes != 0 ? 4.05 * std::pow (resV, 1.15) : kG, comp = 1 + k * 0.42, envAmtV = std::max (-1.0, std::min (1.0, s.envAmt + mEnv));
+        const double base = v.pitch + tune + drift + uniDet + lfoPitch + mP + 2 * s.bend;
+        const double pAst = base + mPA + p.aFreq + 12 * p.aOct + s.aFine + v.tolA * s.drift * 0.05;
+        const double pBst = (p.bKbd != 0 ? base : 24 + tune + lfoPitch + mP) + mPB + p.bFreq + 12 * p.bOct + s.bFine + v.tolB * s.drift * 0.05;
         const double fA0 = 440 * exp2f_ ((pAst - 69) / 12) / fsOS;
         const double dtB = std::min (0.45, 440 * exp2f_ ((pBst - 69) / 12) / fsOS);
-        const double pwA = std::min (0.95, std::max (0.05, s.aPW + lfoPW + s.pwmA * 0.42 * lfoSmooth)), pwB = std::min (0.95, std::max (0.05, s.bPW + lfoPW + s.pwmB * 0.42 * lfoSmooth));
+        const double pwA = std::min (0.95, std::max (0.05, s.aPW + lfoPW + mPWA + s.pwmA * 0.42 * L1)), pwB = std::min (0.95, std::max (0.05, s.bPW + lfoPW + mPWB + s.pwmB * 0.42 * L1));
         const double kt = s.kbd * (v.pitch - 60);
-        const double ampBase = (1 - velS + velS * v.vel) * v.g * 0.42;
+        const double ampBase = (1 - velS + velS * v.vel) * v.g * 0.42 * std::max (0.0, std::min (2.0, 1 + mAmp));
         double gl = 1, gr = 1;
-        if (v.pan != 0 && s.uniSpread > 0.001) { const double a = (v.pan * s.uniSpread + 1) * 0.785398; gl = std::cos (a) * 1.4142; gr = std::sin (a) * 1.4142; stereo = true; }
+        if ((v.pan != 0 && s.uniSpread > 0.001) || mPan != 0) { const double a = (std::max (-1.0, std::min (1.0, v.pan * s.uniSpread + mPan)) + 1) * 0.785398; gl = std::cos (a) * 1.4142; gr = std::sin (a) * 1.4142; stereo = true; }
         double* lA = v.lA; double* lB = v.lB; double* tA = v.tA; double* tB = v.tB;
         const double wd = 1.5 + 4 * s.uniDetune;
         for (int l = 0; l < NL; ++l) lrv[l] = lr[l] * exp2f_ (wd * std::sin (v.dRnd * 0.35 + l * 2.1 + vi * 0.9) / 1200);
-        double aPend = v.aPend, lpA = v.lpA, lpB = v.lpB;
+        double aPend = v.aPend, lpA = v.lpA, lpB = v.lpB, dcA = v.dcA, dcB = v.dcB;
         double s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast;
         const double tf = 1 + v.tolT * s.drift * 0.08;
         const double fAcv = std::min (1.0, fAc * tf), fDcv = std::min (1.0, fDc * tf), aDcv = std::min (1.0, aDc / tf);
@@ -446,35 +483,39 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
             }
             else { fe -= fe * fRc; ae -= ae * aRc; }
             if (v.steal) { fade -= v.fadeStep; if (fade <= 0) { fade = 0; dead = true; } }
-            const double cutSt = s.envAmt * 72 * fe + kt + lfoCut + v.cutRnd + (pmDestF ? s.pmFenv * 48 * fe : 0);
+            const double cutSt = envAmtV * 72 * fe + kt + lfoCut + mCut + v.cutRnd + (pmDestF ? s.pmFenv * 48 * fe : 0);
             const double fcB = cutBase * exp2f_ (cutSt / 12);
             const double pmA = pmDestA ? s.pmFenv * 4 * fe : 0;
             double onG = 1; if (onT < onN) { const double q = onT / onN; onG = q * q * (3 - 2 * q); onT += 1; }
             const double ampG = ae * ampBase * fade * onG;
             const double fA1 = fA0 * exp2f_ (pmA);
+            const double fmS = pmDestM ? fe : 1, pmBi = pmB * fmS, pmABi = pmAB * fmS;
             for (int o = 0; o < OS; ++o)
             {
-                pb += dtB; bool wrapB = false; if (pb >= 1) { pb -= 1; wrapB = true; }
+                double dtBm = dtB;
+                if (pmABi != 0) { dcA += (lpA - dcA) * kDc; dtBm = pmExp ? dtB * exp2f_ (pmABi * lpA) : dtB * (1 + pmABi * (lpA - dcA)); if (dtBm > 0.45) dtBm = 0.45; else if (dtBm < -0.45) dtBm = -0.45; }
+                pb += dtBm; bool wrapB = false; if (pb >= 1) { pb -= 1; wrapB = true; } else if (pb < 0) pb += 1;
                 double bo = 0;
-                if (bSaw) bo += 2 * pb - 1 - blep (pb, dtB);
-                if (bPul) bo += (pb < pwB ? 1 : -1) + blep (pb, dtB) - blep (frac (pb - pwB + 1), dtB);
-                if (bTri) { tb = tb * 0.9995 + ((pb < 0.5 ? 1 : -1) + blep (pb, dtB) - blep (frac (pb + 0.5), dtB)) * 4 * dtB; bo += tb; }
+                if (bSaw) bo += 2 * pb - 1 - blep (pb, dtBm);
+                if (bPul) bo += (pb < pwB ? 1 : -1) + blep (pb, dtBm) - blep (frac (pb - pwB + 1), dtBm);
+                if (bTri) { tb = tb * 0.9995 + ((pb < 0.5 ? 1 : -1) + blep (pb, dtBm) - blep (frac (pb + 0.5), dtBm)) * 4 * dtBm; bo += tb; }
                 if (NL) for (int l = 0; l < NL; ++l)
                 {
-                    const double dl = std::min (0.45, dtB * lrv[l]); double pp = lB[l] + dl; if (pp >= 1) pp -= 1; lB[l] = pp; double w = 0;
+                    const double dl = std::min (0.45, dtBm * lrv[l]); double pp = lB[l] + dl; if (pp >= 1) pp -= 1; else if (pp < 0) pp += 1; lB[l] = pp; double w = 0;
                     if (bSaw) w += 2 * pp - 1 - blep (pp, dl);
                     if (bPul) w += (pp < pwB ? 1 : -1) + blep (pp, dl) - blep (frac (pp - pwB + 1), dl);
                     if (bTri) { const double t = tB[l] * 0.9995 + ((pp < 0.5 ? 1 : -1) + blep (pp, dl) - blep (frac (pp + 0.5), dl)) * 4 * dl; tB[l] = t; w += t; }
                     bo += w * lw[l];
                 }
                 bo *= bNorm * lNorm; lpB += (bo - lpB) * kSlew; bo = lpB;
-                double dtA = pmB != 0 ? fA1 * exp2f_ (pmB * bPrev) : fA1; if (dtA > 0.45) dtA = 0.45;
+                double dtA = fA1;
+                if (pmBi != 0) { dcB += (bPrev - dcB) * kDc; dtA = pmExp ? fA1 * exp2f_ (pmBi * bPrev) : fA1 * (1 + pmBi * (bPrev - dcB)); if (dtA > 0.45) dtA = 0.45; else if (dtA < -0.45) dtA = -0.45; }
                 const double paPrev = pa;
                 pa += dtA;
                 double ao = 0, prevCorr = 0;
-                if (sync && wrapB)
+                if (sync && wrapB && dtBm > 0 && dtA > 0)
                 {
-                    const double d = pb / dtB, paE = frac (paPrev + dtA * (1 - d)), r1 = -(1 - d) * (1 - d) * 0.5, r0 = d * d * 0.5;
+                    const double d = pb / dtBm, paE = frac (paPrev + dtA * (1 - d)), r1 = -(1 - d) * (1 - d) * 0.5, r0 = d * d * 0.5;
                     pa = dtA * d;
                     if (aSaw) { const double h = -2 * paE; ao += 2 * pa - 1 + h * r1; prevCorr += h * r0; }
                     if (aPul) { const double h = 1 - (paE < pwA ? 1 : -1); ao += (pa < pwA ? 1 : -1) + h * r1; prevCorr += h * r0; }
@@ -482,7 +523,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
                 }
                 else
                 {
-                    if (pa >= 1) pa -= std::floor (pa);
+                    if (pa >= 1 || pa < 0) pa -= std::floor (pa);
                     if (aSaw) ao += 2 * pa - 1 - blep (pa, dtA);
                     if (aPul) ao += (pa < pwA ? 1 : -1) + blep (pa, dtA) - blep (frac (pa - pwA + 1), dtA);
                     if (aTri) { ta = ta * 0.9995 + ((pa < 0.5 ? 1 : -1) + blep (pa, dtA) - blep (frac (pa + 0.5), dtA)) * 4 * dtA; ao += ta; }
@@ -493,7 +534,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
                     double sumL = 0;
                     for (int l = 0; l < NL; ++l)
                     {
-                        const double dl = std::min (0.45, dtA * lrv[l]); double pp = lA[l] + dl; if (pp >= 1) pp -= 1; lA[l] = pp; double w = 0;
+                        const double dl = std::min (0.45, dtA * lrv[l]); double pp = lA[l] + dl; if (pp >= 1) pp -= 1; else if (pp < 0) pp += 1; lA[l] = pp; double w = 0;
                         if (aSaw) w += 2 * pp - 1 - blep (pp, dl);
                         if (aPul) w += (pp < pwA ? 1 : -1) + blep (pp, dl) - blep (frac (pp - pwA + 1), dl);
                         if (aTri) { const double t = tA[l] * 0.9995 + ((pp < 0.5 ? 1 : -1) + blep (pp, dl) - blep (frac (pp + 0.5), dl)) * 4 * dl; tA[l] = t; w += t; }
@@ -524,7 +565,7 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
                 mxL[idx] += out * gl; mxR[idx] += out * gr;
             }
         }
-        v.s1 = s1; v.s2 = s2; v.s3 = s3; v.s4 = s4; v.pA = pa; v.pB = pb; v.triA = ta; v.triB = tb; v.bLast = bPrev; v.aPend = aPend; v.lpA = lpA; v.lpB = lpB;
+        v.s1 = s1; v.s2 = s2; v.s3 = s3; v.s4 = s4; v.pA = pa; v.pB = pb; v.triA = ta; v.triB = tb; v.bLast = bPrev; v.aPend = aPend; v.lpA = lpA; v.lpB = lpB; v.dcA = dcA; v.dcB = dcB;
         v.fe = fe; v.ae = ae; v.fst = fst; v.ast = ast; v.fade = fade; v.onT = onT;
         if (dead || (! gate && ae < 1e-4)) { v.on = false; v.steal = false; }
     }

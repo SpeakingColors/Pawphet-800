@@ -1,0 +1,110 @@
+// Pawphet-800 factory banks B to H. AI-written starting points, NOT heard by ear.
+// Entry: [name, category, demo, overrides, genre]. 'trim' is set by tools/build_banks.js (peak -6 dBFS).
+// FM notes: no sine oscillator, so carriers are triangle; B and A tune in semitones (+12 = 2:1, +19 = 3:1, +24 = 4:1,
+// +28 about 5:1, +31 about 6:1). pmOscB = B to A, pmOscA = A to B. pmDestM = FM depth follows the filter envelope.
+// Names are word play; no artist, track or vendor names.
+const FM = {aSaw:0, aTri:1, bSaw:0, bTri:1, cutoff:1, envAmt:0, res:0, mixB:0, pmDestA:1};
+const m = (...o) => Object.assign({}, ...o);
+const B_FM = [
+ ['Glass Bell','KEYS','keys',m(FM,{mixA:0.8,bFreq:21,pmOscB:0.45,pmDestM:1,fA:0,fD:0.55,fS:0,aD:0.62,aS:0,aR:0.6,revMix:0.25,revSize:0.6}),''],
+ ['Tine Piano','KEYS','keys',m(FM,{mixA:0.8,bFreq:24,pmOscB:0.2,pmDestM:1,fD:0.4,fS:0.05,aD:0.55,aS:0.1,aR:0.4,choMix:0.3,revMix:0.12}),''],
+ ['Crystal Pluck','PLUCK','pluck',m(FM,{mixA:0.8,bFreq:19,pmOscB:0.3,pmDestM:1,fD:0.3,fS:0,aD:0.4,aS:0,aR:0.35,dlyMix:0.2,dlyDiv:2,revMix:0.18}),'TRANCE'],
+ ['Metal Bar','KEYS','keys',m(FM,{mixA:0.7,mixB:0.2,bFreq:7,pmOscB:0.35,pmOscA:0.3,pmDestM:1,fD:0.5,fS:0,aD:0.6,aS:0,aR:0.55,revMix:0.2}),''],
+ ['Donk Knock','BASS','bass',m(FM,{mixA:0.9,aOct:-1,bFreq:24,pmOscB:0.5,pmDestM:1,fD:0.22,fS:0,aD:0.35,aS:0.6,aR:0.15,vmode:2,drive:0.2}),'HARDSTYLE'],
+ ['Wood Marimba','KEYS','keys',m(FM,{mixA:0.8,bFreq:24,pmOscB:0.15,pmDestM:1,fD:0.25,fS:0,aD:0.3,aS:0,aR:0.25,revMix:0.15}),''],
+ ['Frosted Glass','PADS','chords',m(FM,{mixA:0.7,bFreq:19,bFine:0.03,pmOscB:0.12,aA:0.5,aD:0.6,aS:0.85,aR:0.7,lfoShape:0,lfoRate:0.3,lfoAmt:0.3,lfoFreq:1,choMix:0.35,revMix:0.3,revSize:0.7}),''],
+ ['Digital Dew','PLUCK','pluck',m(FM,{mixA:0,mixB:0.9,bFreq:0,aFreq:12,pmOscA:0.4,pmOscB:0,pmDestM:1,fD:0.35,fS:0,aD:0.4,aS:0,aR:0.3,dlyMix:0.25,dlyDiv:3,revMix:0.2}),''],
+ ['Cat Gong','FX','keys',m(FM,{mixA:0.6,mixB:0.2,bFreq:6,pmOscB:0.6,pmOscA:0.3,pmDestM:1,fD:0.7,fS:0.2,aD:0.8,aS:0.3,aR:0.85,revMix:0.4,revSize:0.8}),''],
+ ['Rubber Bass','BASS','bass',m(FM,{mixA:0,mixB:0.9,aFreq:12,bOct:-1,pmOscA:0.35,pmOscB:0,pmDestM:1,fD:0.3,fS:0.2,aD:0.4,aS:0.7,aR:0.15,vmode:2}),''],
+ ['Choir Bells','CHORD','chords',m(FM,{mixA:0.7,bFreq:19,pmOscB:0.2,pmDestM:1,fD:0.6,fS:0.2,aA:0.1,aD:0.6,aS:0.6,aR:0.6,choMix:0.35,revMix:0.35,revSize:0.7}),''],
+ ['Toy Vibes','KEYS','keys',m(FM,{mixA:0.8,bFreq:19,pmOscB:0.25,pmDestM:1,fD:0.45,fS:0.1,aD:0.7,aS:0.2,aR:0.5,lfoShape:0,lfoRate:0.4,lfoAmt:0.15,lfoFreq:1,revMix:0.2}),''],
+ ['FM Brass Stab','BRASS','brass',m(FM,{aSaw:1,aTri:0,mixA:0.8,bFreq:0,pmOscB:0.3,pmDestM:1,cutoff:0.62,envAmt:0.4,fA:0.12,fD:0.45,fS:0.3,aA:0.08,aD:0.5,aS:0.8,aR:0.25,choMix:0.2}),''],
+ ['Ice Harp','PLUCK','pluck',m(FM,{mixA:0.8,bFreq:28,pmOscB:0.22,pmDestM:1,fD:0.35,fS:0,aD:0.55,aS:0,aR:0.5,dlyMix:0.2,dlyDiv:2,revMix:0.3,revSize:0.65}),''],
+];
+const C_TRANCE = [
+ ['Hands Up Hyper','LEAD','lead',{layers:3,layerOct:1,vmode:4,uniVoices:8,uniDetune:0.28,uniSpread:1,bOct:1,mixB:0.3,cutoff:0.8,res:0.08,envAmt:0.12,fD:0.45,fS:0.3,aA:0.02,aS:1,aR:0.35,choMix:0.15,dlyMix:0.2,dlyDiv:3,revMix:0.2},'HANDS UP'],
+ ['Mainline Cat','LEAD','lead',{layers:3,vmode:4,uniVoices:8,uniDetune:0.3,uniSpread:1,bOct:1,mixB:0.4,cutoff:0.78,res:0.1,envAmt:0.15,aA:0.03,aS:1,aR:0.5,dlyMix:0.25,dlyDiv:3,dlyType:2,revMix:0.3,revSize:0.7},'TRANCE'],
+ ['Dream Pluck','PLUCK','pluck',{aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.2,bFreq:12,mixB:0.4,cutoff:0.32,res:0.12,envAmt:0.5,fD:0.42,fS:0,aD:0.45,aS:0,aR:0.4,dlyMix:0.3,dlyDiv:2,revMix:0.3,revSize:0.7},'TRANCE'],
+ ['Gate Pad','PADS','chords',{layers:3,vmode:4,uniVoices:4,uniDetune:0.3,uniSpread:0.9,cutoff:0.55,res:0.15,envAmt:0.1,aA:0.5,aD:0.6,aS:0.9,aR:0.65,lfoShape:4,lfoRate:0.78,lfoAmt:0.25,lfoFilt:1,choMix:0.25,revMix:0.25},'TRANCE'],
+ ['Stab Box','CHORD','stab',{vmode:5,aSaw:1,bSaw:0,bPulse:1,bPW:0.4,cutoff:0.5,res:0.2,envAmt:0.45,fD:0.3,fS:0.1,aD:0.38,aS:0.1,aR:0.25,revMix:0.12},'TRANCE'],
+ ['Euro Lead','LEAD','lead',{layers:2,vmode:4,uniVoices:4,uniDetune:0.2,uniSpread:0.8,aSaw:0,aPulse:1,aPW:0.5,bSaw:1,bOct:1,mixB:0.3,cutoff:0.7,res:0.15,envAmt:0.2,fD:0.35,fS:0.4,aS:1,aR:0.3,glide:0.06},'HANDS UP'],
+ ['Rolling Arp','PLUCK','arp',{aSaw:1,bSaw:0,bPulse:1,bPW:0.3,cutoff:0.38,res:0.3,envAmt:0.45,fD:0.28,fS:0,aD:0.3,aS:0,aR:0.2,dlyMix:0.3,dlyDiv:3,dlyType:2,revMix:0.15},'TRANCE'],
+ ['Sunrise Saw','LEAD','lead',{layers:4,vmode:4,uniVoices:8,uniDetune:0.35,uniSpread:1,bOct:1,mixB:0.45,cutoff:0.75,res:0.1,envAmt:0.2,fA:0.3,fD:0.5,fS:0.5,aA:0.12,aS:1,aR:0.6,choMix:0.2,revMix:0.35,revSize:0.75},'TRANCE'],
+ ['Pluck Pop','PLUCK','pluck',{aTri:1,aSaw:0,bSaw:1,bFreq:12,mixB:0.3,cutoff:0.3,res:0.1,envAmt:0.55,fD:0.3,fS:0,aD:0.3,aS:0,aR:0.2,choMix:0.2,revMix:0.15},'HANDS UP'],
+ ['Cat Choir Pad','PADS','chords',{aSaw:0,aPulse:1,aPW:0.35,bSaw:1,bFine:0.1,cutoff:0.45,res:0.3,envAmt:0.08,aA:0.62,aD:0.6,aS:0.9,aR:0.78,lfoShape:0,lfoRate:0.3,lfoAmt:0.25,lfoPW:1,choMix:0.4,revMix:0.35,revSize:0.75},'TRANCE'],
+ ['Air Stab','CHORD','stab',{vmode:5,layers:2,aSaw:1,bSaw:1,bFreq:12,mixB:0.4,cutoff:0.58,res:0.12,envAmt:0.35,fD:0.3,fS:0.2,aD:0.4,aS:0.2,aR:0.3,dlyMix:0.2,dlyDiv:3,revMix:0.2},'HANDS UP'],
+ ['Detune Dream','LEAD','lead',{layers:3,vmode:4,uniVoices:6,uniDetune:0.4,uniSpread:1,mixB:0.5,bFine:0.1,cutoff:0.66,res:0.18,envAmt:0.25,fD:0.5,fS:0.4,aA:0.05,aS:1,aR:0.45,lfoShape:0,lfoRate:0.5,lfoAmt:0.06,lfoFreq:1,revMix:0.3},'TRANCE'],
+ ['Soft Offbeat','BASS','bass',{vmode:2,aSaw:1,bSaw:0,bPulse:1,bPW:0.5,bOct:-1,mixB:0.4,cutoff:0.32,res:0.15,envAmt:0.4,fD:0.28,fS:0,aD:0.3,aS:0.6,aR:0.1},'TRANCE'],
+];
+const D_HARD = [
+ ['Screamer Cat','LEAD','lead',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,bSaw:1,bOct:1,sync:1,bFreq:5,mixB:0.45,cutoff:0.7,res:0.5,envAmt:0.25,pmFenv:0.5,pmDestA:1,fD:0.4,fS:0.4,aS:1,aR:0.15,drive:0.5,glide:0.05},'HARDSTYLE'],
+ ['Rawr Lead','LEAD','lead',{layers:2,vmode:4,uniVoices:4,uniDetune:0.25,uniSpread:0.8,aSaw:0,aPulse:1,bSaw:1,bOct:1,sync:1,bFreq:7,cutoff:0.68,res:0.4,envAmt:0.2,pmFenv:0.4,aS:1,aR:0.2,drive:0.55},'HARDSTYLE'],
+ ['Reverse Bass Pump','BASS','bass',{vmode:2,aOct:-1,aSaw:1,bSaw:0,bPulse:1,bOct:-1,mixB:0.5,cutoff:0.35,res:0.2,envAmt:0.3,fD:0.2,fS:0.5,aA:0.02,aD:0.3,aS:0.9,aR:0.1,drive:0.5},'HARDSTYLE'],
+ ['Hoover Rage','LEAD','hoover',{layers:4,layerSub:1,vmode:4,uniVoices:8,uniDetune:0.5,uniSpread:1,aPulse:1,aSaw:0,aPW:0.25,bOct:-1,pmFenv:0.2,pmDestA:1,fA:0.25,fD:0.5,fS:0,cutoff:0.65,res:0.2,envAmt:0.1,lfoShape:0,lfoRate:0.55,lfoAmt:0.5,lfoPW:1,glide:0.25,aS:1,aR:0.35,drive:0.35},'HAPPY HC'],
+ ['Gabber Stab','CHORD','stab',{vmode:5,aSaw:0,aPulse:1,aPW:0.5,bPulse:1,bSaw:0,bPW:0.4,bFreq:7,mixB:0.6,cutoff:0.55,res:0.3,envAmt:0.4,fD:0.25,fS:0,aD:0.3,aS:0,aR:0.2,drive:0.6},'HARDSTYLE'],
+ ['Euphoric Hard Lead','LEAD','lead',{layers:3,vmode:4,uniVoices:8,uniDetune:0.3,uniSpread:1,bOct:1,mixB:0.4,cutoff:0.76,res:0.1,envAmt:0.15,aS:1,aR:0.3,drive:0.3,dlyMix:0.2,dlyDiv:3,revMix:0.25},'HARDSTYLE'],
+ ['Klick Donk','BASS','bass',m(FM,{mixA:0.9,aOct:-1,bFreq:19,pmOscB:0.6,pmDestM:1,fD:0.18,fS:0,aD:0.28,aS:0.5,aR:0.1,vmode:2,drive:0.4}),'HARDSTYLE'],
+ ['Sub Boom','BASS','bass',{vmode:2,aTri:1,aSaw:0,bTri:1,bSaw:0,aOct:-2,bOct:-2,mixB:0.4,cutoff:0.25,res:0.05,envAmt:0.2,fD:0.3,fS:0.8,aD:0.5,aS:0.9,aR:0.15},'HARDSTYLE'],
+ ['Rave Siren','LEAD','lead',{vmode:2,aSaw:0,aPulse:1,bSaw:1,mixB:0.4,cutoff:0.7,res:0.35,envAmt:0.1,lfoShape:1,lfoRate:0.6,lfoAmt:0.6,lfoFreq:1,aS:1,aR:0.3,glide:0.1},'HAPPY HC'],
+ ['Hardcore Lead','LEAD','lead',{layers:2,vmode:4,uniVoices:4,uniDetune:0.2,uniSpread:0.8,aSaw:1,bPulse:1,bSaw:0,bPW:0.3,bOct:1,mixB:0.4,cutoff:0.72,res:0.25,envAmt:0.2,fD:0.3,fS:0.5,aS:1,aR:0.15,drive:0.4,glide:0.04},'HAPPY HC'],
+ ['Piano Rave','KEYS','keys',{aPulse:1,aSaw:0,aPW:0.45,bSaw:1,bFreq:12,mixB:0.3,cutoff:0.55,res:0.1,envAmt:0.4,fD:0.4,fS:0.1,aD:0.5,aS:0.2,aR:0.25,choMix:0.2,revMix:0.12},'HAPPY HC'],
+ ['Punch Chord','CHORD','stab',{vmode:5,layers:2,aSaw:1,bSaw:1,bFine:0.1,cutoff:0.6,res:0.2,envAmt:0.4,fD:0.22,fS:0.15,aD:0.3,aS:0.1,aR:0.15,drive:0.35},'HARDSTYLE'],
+ ['Frenzy Arp','PLUCK','arp',{aSaw:1,bSaw:0,bPulse:1,bPW:0.25,cutoff:0.45,res:0.4,envAmt:0.4,fD:0.2,fS:0,aD:0.2,aS:0,aR:0.12,drive:0.3,dlyMix:0.25,dlyDiv:3},'HARDSTYLE'],
+];
+const E_BASS = [
+ ['Reese Kitten','BASS','bass',{vmode:2,aSaw:1,bSaw:1,bFine:0.18,aOct:-1,bOct:-1,mixB:0.8,cutoff:0.38,res:0.2,envAmt:0.15,aD:0.6,aS:0.9,aR:0.15,drive:0.3,choMix:0.25},''],
+ ['Wobble Tabby','BASS','bass',{vmode:2,aSaw:1,bPulse:1,bSaw:0,bPW:0.5,bOct:-1,mixB:0.6,cutoff:0.4,res:0.45,envAmt:0.1,lfoShape:1,lfoRate:0.42,lfoAmt:0.7,lfoFilt:1,aS:1,aR:0.1,drive:0.3},''],
+ ['Acid Tom','BASS','acid',{vmode:2,aSaw:1,mixB:0,cutoff:0.28,res:0.78,envAmt:0.65,fD:0.34,fS:0,aD:0.5,aS:0.9,aR:0.2,glide:0.12,drive:0.2},''],
+ ['Square Squelch','BASS','acid',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,mixB:0,cutoff:0.24,res:0.82,envAmt:0.7,fD:0.28,fS:0,aD:0.4,aS:0.8,aR:0.15,glide:0.08},''],
+ ['Sub Kitty','BASS','bass',{vmode:2,aTri:1,aSaw:0,bTri:1,bSaw:0,aOct:-1,bOct:-2,mixB:0.4,cutoff:0.3,res:0.05,envAmt:0.1,aD:0.6,aS:0.9,aR:0.12},''],
+ ['FM Growl','BASS','bass',m(FM,{aSaw:1,aTri:0,mixA:0.9,aOct:-1,bFreq:7,pmOscB:0.5,pmOscA:0.15,cutoff:0.7,envAmt:0.2,lfoShape:1,lfoRate:0.38,lfoAmt:0.3,lfoFilt:1,vmode:2,drive:0.4}),''],
+ ['Bass House Honk','BASS','bass',{vmode:2,aSaw:1,aPulse:1,aPW:0.5,mixB:0.3,cutoff:0.4,res:0.35,envAmt:0.5,fD:0.25,fS:0.2,aD:0.3,aS:0.7,aR:0.08,drive:0.45},''],
+ ['Rubber Pluck Bass','BASS','bass',m(FM,{mixA:0.9,aOct:-1,bFreq:12,pmOscB:0.35,pmOscA:0.1,pmDestM:1,fD:0.3,fS:0.05,aD:0.3,aS:0.5,aR:0.1,vmode:2}),''],
+ ['Detroit Pulse','BASS','bass',{vmode:2,aSaw:0,aPulse:1,aPW:0.35,bPulse:1,bSaw:0,bPW:0.65,bFine:0.1,bOct:-1,cutoff:0.35,res:0.3,envAmt:0.4,fD:0.3,fS:0.3,aD:0.4,aS:0.8,aR:0.12,pwmA:0.4,pwmB:0.4},''],
+ ['Ladder Low','BASS','bass',{vmode:2,aSaw:1,bSaw:1,bOct:-1,mixB:0.6,cutoff:0.3,res:0.35,envAmt:0.55,fD:0.3,fS:0.2,aD:0.5,aS:0.8,aR:0.1,glide:0.08},''],
+ ['Sync Snarl','BASS','bass',{vmode:2,aSaw:1,bSaw:1,sync:1,bFreq:9,mixB:0.7,mixA:0.5,cutoff:0.5,res:0.25,envAmt:0.2,pmFenv:0.5,pmDestA:1,fD:0.3,fS:0.3,aS:0.9,aR:0.1,drive:0.3},''],
+ ['Dub Cat','BASS','bass',{vmode:2,aTri:1,aSaw:0,bSaw:1,bOct:-1,mixB:0.5,cutoff:0.25,res:0.3,envAmt:0.3,fD:0.3,fS:0.2,aD:0.5,aS:0.7,aR:0.2,lfoShape:0,lfoRate:0.2,lfoAmt:0.2,lfoFilt:1},''],
+];
+const F_SYNTH = [
+ ['Neon Brass','BRASS','brass',{aSaw:1,bSaw:1,bFine:0.1,cutoff:0.4,res:0.12,envAmt:0.6,fA:0.28,fD:0.5,fS:0.45,aA:0.25,aD:0.5,aS:0.9,aR:0.4,drift:0.4,choMix:0.3,revMix:0.2},'SYNTHWAVE'],
+ ['Night Strings','STRINGS','chords',{layers:2,vmode:4,uniVoices:4,uniDetune:0.25,uniSpread:0.9,cutoff:0.55,res:0.1,envAmt:0.1,aA:0.6,aD:0.6,aS:0.9,aR:0.7,choMix:0.4,revMix:0.3,revSize:0.7},'SYNTHWAVE'],
+ ['Chrome Lead','LEAD','lead',{layers:2,aSaw:1,aPulse:1,aPW:0.45,bFine:0.08,cutoff:0.6,res:0.25,envAmt:0.2,fD:0.5,fS:0.6,aA:0.05,aS:1,aR:0.4,glide:0.08,dlyMix:0.25,dlyDiv:3,revMix:0.25},'SYNTHWAVE'],
+ ['Laser Grid','LEAD','arp',{aSaw:0,aPulse:1,aPW:0.3,bSaw:1,sync:1,bFreq:7,cutoff:0.75,res:0.3,envAmt:0.2,pmFenv:0.6,pmDestA:1,fD:0.3,fS:0,aD:0.3,aS:0.3,aR:0.2,dlyMix:0.3,dlyDiv:3,dlyType:2},'CYBERPUNK'],
+ ['Wet Asphalt Pad','PADS','chords',{aSaw:1,bSaw:1,bFine:0.12,cutoff:0.42,res:0.25,envAmt:0.08,aA:0.7,aD:0.6,aS:0.9,aR:0.8,lfoShape:0,lfoRate:0.2,lfoAmt:0.3,lfoFilt:1,choMix:0.45,revMix:0.4,revSize:0.8},'SYNTHWAVE'],
+ ['Grid Bass','BASS','bass',{vmode:2,aSaw:1,bSaw:0,bPulse:1,bPW:0.5,bOct:-1,mixB:0.5,cutoff:0.32,res:0.3,envAmt:0.4,fD:0.25,fS:0.3,aD:0.3,aS:0.8,aR:0.08},'SYNTHWAVE'],
+ ['Tape Pluck','PLUCK','pluck',{aSaw:1,bSaw:0,bPulse:1,bPW:0.3,cutoff:0.35,res:0.2,envAmt:0.45,fD:0.3,fS:0,aD:0.4,aS:0,aR:0.3,drift:0.5,choMix:0.35,dlyMix:0.25,dlyDiv:3,revMix:0.2},'SYNTHWAVE'],
+ ['Blade Brass','BRASS','brass',{layers:2,aSaw:1,bSaw:1,bFine:0.14,cutoff:0.35,res:0.18,envAmt:0.65,fA:0.35,fD:0.6,fS:0.5,aA:0.35,aD:0.6,aS:0.9,aR:0.55,choMix:0.35,revMix:0.3,revSize:0.7},'CYBERPUNK'],
+ ['Cyber Pulse','LEAD','lead',{vmode:2,aSaw:0,aPulse:1,aPW:0.4,bPulse:1,bSaw:0,bPW:0.6,bFine:0.08,cutoff:0.5,res:0.4,envAmt:0.35,fD:0.35,fS:0.3,aS:1,aR:0.2,pwmA:0.5,pwmB:0.5,glide:0.1},'CYBERPUNK'],
+ ['Hologram Keys','KEYS','keys',m(FM,{mixA:0.8,bFreq:12,pmOscB:0.25,pmDestM:1,fD:0.4,fS:0.2,aD:0.6,aS:0.3,aR:0.5,choMix:0.4,revMix:0.3}),'SYNTHWAVE'],
+ ['Sunset Arp','PLUCK','arp',{aSaw:1,bSaw:1,bFine:0.1,cutoff:0.42,res:0.3,envAmt:0.4,fD:0.3,fS:0,aD:0.3,aS:0,aR:0.2,choMix:0.3,dlyMix:0.3,dlyDiv:3,dlyType:2,revMix:0.25},'SYNTHWAVE'],
+ ['Datastream','FX','arp',{aSaw:0,aPulse:1,aPW:0.5,mixB:0.2,cutoff:0.6,res:0.6,envAmt:0.3,lfoShape:5,lfoRate:0.7,lfoAmt:0.5,lfoFilt:1,fD:0.2,fS:0.3,aS:0.8,aR:0.2,dlyMix:0.3,dlyDiv:4},'CYBERPUNK'],
+];
+const G_CHIP = [
+ ['Pocket Lead','LEAD','lead',{vmode:2,aSaw:0,aPulse:1,aPW:0.25,mixB:0,cutoff:0.95,res:0,envAmt:0,aA:0,aD:0.2,aS:1,aR:0.05,lfoShape:0,lfoRate:0.5,lfoAmt:0.05,lfoFreq:1},'CHIPTUNE'],
+ ['Square Duet','LEAD','lead',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,bSaw:0,bPulse:1,bPW:0.25,bFreq:12,mixB:0.4,cutoff:0.95,envAmt:0,res:0,aS:1,aR:0.05},'CHIPTUNE'],
+ ['Tri Bass','BASS','bass',{vmode:2,aSaw:0,aTri:1,mixB:0,aOct:-1,cutoff:0.8,envAmt:0,res:0,aA:0,aD:0.2,aS:1,aR:0.04},'CHIPTUNE'],
+ ['Noise Snare Hit','FX','arp',{vmode:2,mixA:0,mixB:0,mixN:0.9,cutoff:0.6,res:0.1,envAmt:0.2,fD:0.15,fS:0,aD:0.15,aS:0,aR:0.08},'CHIPTUNE'],
+ ['Boss Theme','LEAD','lead',{vmode:2,aSaw:1,aPulse:1,aPW:0.3,bPulse:1,bSaw:0,bFreq:7,mixB:0.4,cutoff:0.7,res:0.3,envAmt:0.2,fD:0.3,fS:0.6,aS:1,aR:0.1,drive:0.3},'GAME'],
+ ['Jump Coin','PLUCK','pluck',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,mixB:0,cutoff:0.95,res:0,aD:0.3,aS:0,aR:0.1,lfoShape:3,lfoRate:0.9,lfoAmt:0.5,lfoFreq:1},'GAME'],
+ ['FM Genesis Keys','KEYS','keys',m(FM,{mixA:0.8,bFreq:12,pmOscB:0.3,pmDestM:1,fD:0.25,fS:0.1,aD:0.4,aS:0.2,aR:0.15}),'GAME'],
+ ['FM Slap Bass','BASS','bass',m(FM,{mixA:0.9,aOct:-1,bFreq:12,pmOscB:0.45,pmDestM:1,fD:0.2,fS:0.1,aD:0.3,aS:0.6,aR:0.08,vmode:2}),'GAME'],
+ ['Cave Pad','PADS','chords',{aSaw:0,aTri:1,bSaw:0,bPulse:1,bPW:0.4,cutoff:0.4,res:0.2,aA:0.6,aS:0.9,aR:0.8,lfoShape:0,lfoRate:0.25,lfoAmt:0.3,lfoFilt:1,revMix:0.4,revSize:0.8},'GAME'],
+ ['Arcade Arp','PLUCK','arp',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,mixB:0,cutoff:0.9,res:0,aD:0.2,aS:0.2,aR:0.05},'CHIPTUNE'],
+ ['Fanfare','BRASS','brass',{aSaw:0,aPulse:1,aPW:0.4,bPulse:1,bSaw:0,bPW:0.5,bFreq:7,mixB:0.5,cutoff:0.75,envAmt:0.1,aA:0.05,aS:0.9,aR:0.12},'GAME'],
+ ['Wavetable Wink','LEAD','lead',{vmode:2,aTri:1,aSaw:0,bPulse:1,bSaw:0,bPW:0.2,bFreq:12,mixB:0.3,cutoff:0.9,aS:1,aR:0.06,lfoShape:0,lfoRate:0.5,lfoAmt:0.1,lfoFreq:1,lfoPW:1},'CHIPTUNE'],
+];
+const H_FX = [
+ ['Neon Riser','FX','hoover',{mixN:0.6,mixA:0.5,cutoff:0.35,res:0.6,envAmt:0.6,fA:0.85,fS:1,aA:0.7,aS:1,aR:0.6,lfoShape:2,lfoRate:0.65,lfoAmt:0.1,lfoFilt:1,revMix:0.3},'CYBERPUNK'],
+ ['Down Whoosh','FX','hoover',{mixN:0.8,mixA:0.2,cutoff:0.8,res:0.4,envAmt:-0.7,fD:0.7,fS:0,aA:0.05,aD:0.7,aS:0,aR:0.6,revMix:0.35},''],
+ ['Laser Zap','FX','arp',{aSaw:1,mixB:0,cutoff:1,res:0,aD:0.2,aS:0,aR:0.1,pmFenv:0.9,sync:0,lfoShape:3,lfoRate:0.95,lfoAmt:0.9,lfoFreq:1},''],
+ ['Alarm Cat','FX','lead',{vmode:2,aSaw:0,aPulse:1,aPW:0.5,mixB:0,cutoff:0.8,res:0.2,aS:1,aR:0.1,lfoShape:4,lfoRate:0.55,lfoAmt:0.5,lfoFreq:1},''],
+ ['Wind Chimes','FX','keys',m(FM,{mixA:0.7,bFreq:28,pmOscB:0.4,pmDestM:1,fD:0.8,fS:0,aD:0.8,aS:0,aR:0.9,revMix:0.5,revSize:0.9,dlyMix:0.3,dlyDiv:2}),''],
+ ['Space Drone','PADS','chords',{aSaw:1,bSaw:1,bFreq:7,bFine:0.2,cutoff:0.3,res:0.5,envAmt:0.1,aA:0.8,aS:1,aR:0.9,lfoShape:5,lfoRate:0.2,lfoAmt:0.3,lfoFilt:1,revMix:0.5,revSize:0.9},''],
+ ['Impact Thud','FX','bass',{vmode:2,aTri:1,aSaw:0,mixB:0,aOct:-2,cutoff:0.4,pmFenv:0.8,aD:0.6,aS:0,aR:0.3,fD:0.4,fS:0,revMix:0.3},''],
+ ['Sweep Pad','FX','chords',{aSaw:1,bSaw:1,bFine:0.1,cutoff:0.2,res:0.5,envAmt:0.8,fA:0.9,fS:1,aA:0.8,aS:1,aR:0.7,revMix:0.4},''],
+ ['Glitch Bleep','FX','arp',{vmode:2,aPulse:1,aSaw:0,mixB:0,cutoff:0.9,aD:0.1,aS:0,aR:0.05,lfoShape:5,lfoRate:0.9,lfoAmt:0.6,lfoFreq:1,dlyMix:0.3,dlyDiv:4},''],
+ ['Siren Swell','FX','lead',{aSaw:1,bSaw:1,bFreq:7,cutoff:0.5,res:0.4,aA:0.7,aS:1,aR:0.5,lfoShape:1,lfoRate:0.4,lfoAmt:0.5,lfoFreq:1,revMix:0.35},''],
+ ['Cosmic Bell','FX','keys',m(FM,{mixA:0.6,mixB:0.25,bFreq:13,pmOscB:0.5,pmOscA:0.3,pmDestM:1,fD:0.75,fS:0.3,aD:0.85,aS:0.3,aR:0.9,revMix:0.55,revSize:0.9}),''],
+ ['Vapor Wash','PADS','chords',{aTri:1,aSaw:0,bSaw:1,bFine:0.15,cutoff:0.35,res:0.2,aA:0.9,aS:1,aR:0.95,lfoShape:0,lfoRate:0.15,lfoAmt:0.4,lfoFilt:1,choMix:0.5,revMix:0.6,revSize:0.95},''],
+];
+module.exports = [B_FM, C_TRANCE, D_HARD, E_BASS, F_SYNTH, G_CHIP, H_FX];
