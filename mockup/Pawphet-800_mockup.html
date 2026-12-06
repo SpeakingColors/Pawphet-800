@@ -2763,7 +2763,8 @@ OV.addEventListener('pointerdown',e=>{if(e.target===OV)closeOV();});
 function confirmDlg(q,yes){const d=openOV(`<h4>PLEASE CONFIRM</h4><div style="font-size:14px;margin:6px 0 14px">${q.replace(/</g,'&lt;')}</div><span class="btn" id="cy">YES</span><span class="btn alt" id="cn">NO</span>`,560,220,360);
  d.querySelector('#cy').addEventListener('click',()=>{closeOV();yes();});d.querySelector('#cn').addEventListener('click',closeOV);}
 let bFilter={bank:0,cat:'ALL',genre:'ALL',q:''};
-function openBrowser(){bFilter.bank=favNav?'fav':cur.bank;const d=openOV(`<h4>PRESETS</h4>
+let bAll=false;
+function openBrowser(){bFilter.bank=favNav?'fav':bAll?'all':cur.bank;const d=openOV(`<h4>PRESETS</h4>
  <div style="display:flex;gap:14px"><div style="width:170px">
   <div style="font-size:10px;font-weight:900;letter-spacing:.2em;color:#FFA600;margin:2px 0 6px">BANK</div><div id="bb"></div>
   <div style="font-size:10px;font-weight:900;letter-spacing:.2em;color:#02EBBA;margin:10px 0 6px">HISTORY</div><div id="bh" style="font-size:12px;line-height:1.7"></div>
@@ -2771,16 +2772,16 @@ function openBrowser(){bFilter.bank=favNav?'fav':cur.bank;const d=openOV(`<h4>PR
   <span class="btn alt" id="bxs" style="display:block;margin:0 0 6px;text-align:center">EXPORT SOUND</span><span class="btn alt" id="bxb" style="display:block;margin:0 0 6px;text-align:center">EXPORT BANK</span><span class="btn alt" id="bim" style="display:block;text-align:center">IMPORT</span></div>
  <div style="flex:1;min-width:0"><input class="txt" id="bq" placeholder="Search by name" value=""><div id="bc" style="margin:10px 0 0"></div><div id="bg" style="margin:0 0 4px"></div><div class="plist" id="bl"></div></div></div>`,260,70,940);
  d.querySelector('#bxs').addEventListener('click',()=>exportSound());
- d.querySelector('#bxb').addEventListener('click',()=>exportBank(bFilter.bank==='fav'?cur.bank:bFilter.bank));
- d.querySelector('#bim').addEventListener('click',()=>importDlg(bFilter.bank!=='fav'&&bFilter.bank>=NFB?bFilter.bank:(cur.bank>=NFB?cur.bank:NFB)));
+ d.querySelector('#bxb').addEventListener('click',()=>exportBank(typeof bFilter.bank!=='number'?cur.bank:bFilter.bank));
+ d.querySelector('#bim').addEventListener('click',()=>importDlg(typeof bFilter.bank==='number'&&bFilter.bank>=NFB?bFilter.bank:(cur.bank>=NFB?cur.bank:NFB)));
  tip(d.querySelector('#bxs'),'<b>Export sound.</b> Saves the sound you are playing as a small .json file you can back up or share.');
  tip(d.querySelector('#bxb'),'<b>Export bank.</b> Saves the whole bank selected on the left (all its sounds) as one .json file.');
  tip(d.querySelector('#bim'),'<b>Import.</b> Loads a sound or a bank file (or pasted text) into a user bank K to N.');
  const q=d.querySelector('#bq');q.value=bFilter.q;q.addEventListener('input',()=>{bFilter.q=q.value;fill();});
- const pool=()=>bFilter.bank==='fav'?favList():BANKS[bFilter.bank].map(p=>Object.assign({b:bFilter.bank},p));fill();
+ const pool=()=>bFilter.bank==='fav'?favList():bFilter.bank==='all'?BANKS.flatMap((B,bi)=>B.map(p=>Object.assign({b:bi},p))):BANKS[bFilter.bank].map(p=>Object.assign({b:bFilter.bank},p));fill();
  function fill(){const bk=(i)=>`<div class="chip ${bFilter.bank===i?'on':''}" data-b="${i}" style="display:block;margin:0 0 4px;padding:3px 10px;font-size:10.5px;white-space:nowrap"><span style="display:inline-block;width:16px;color:#FFA600">${BL[i]}</span>${BNAME[i]}${i>=NFB?' <span style="opacity:.8">'+(BANKS[i].length||'empty')+'</span>':''}</div>`;
-  d.querySelector('#bb').innerHTML=`<div class="chip ${bFilter.bank==='fav'?'on':''}" data-b="fav" style="display:block;margin:0 0 6px;padding:4px 10px;font-size:11px;color:#FFD100;border-color:#FFD10077">★ FAVORITES <span style="opacity:.85">${favList().length}</span></div>`+[...Array(NB).keys()].map(bk).join('');
-  d.querySelectorAll('[data-b]').forEach(c=>c.addEventListener('click',()=>{bFilter.bank=c.dataset.b==='fav'?'fav':+c.dataset.b;bFilter.cat='ALL';bFilter.genre='ALL';fill();}));
+  d.querySelector('#bb').innerHTML=`<div class="chip ${bFilter.bank==='all'?'on':''}" data-b="all" style="display:block;margin:0 0 4px;padding:4px 10px;font-size:11px;color:#02EBBA;border-color:#02EBBA77">ALL SOUNDS <span style="opacity:.85">${BANKS.reduce((n,B)=>n+B.length,0)}</span></div><div class="chip ${bFilter.bank==='fav'?'on':''}" data-b="fav" style="display:block;margin:0 0 6px;padding:4px 10px;font-size:11px;color:#FFD100;border-color:#FFD10077">★ FAVORITES <span style="opacity:.85">${favList().length}</span></div>`+[...Array(NB).keys()].map(bk).join('');
+  d.querySelectorAll('[data-b]').forEach(c=>c.addEventListener('click',()=>{bFilter.bank=c.dataset.b==='fav'||c.dataset.b==='all'?c.dataset.b:+c.dataset.b;bAll=bFilter.bank==='all';bFilter.cat='ALL';bFilter.genre='ALL';fill();}));
   const P0=pool();
   const cats=['ALL',...new Set(P0.map(p=>p.cat))];
   d.querySelector('#bc').innerHTML=cats.map(c=>`<span class="chip ${bFilter.cat===c?'on':''}" data-c="${c}">${c}</span>`).join('');
@@ -2789,8 +2790,8 @@ function openBrowser(){bFilter.bank=favNav?'fav':cur.bank;const d=openOV(`<h4>PR
   d.querySelector('#bg').innerHTML=gens.length>1?gens.map(g=>`<span class="chip ${bFilter.genre===g?'on':''}" data-g="${g}" style="border-color:#02EBBA55;color:#02EBBA">${g==='ALL'?'ALL GENRES':g}</span>`).join(''):'';
   d.querySelectorAll('[data-g]').forEach(c=>c.addEventListener('click',()=>{bFilter.genre=c.dataset.g;fill();}));
   const list=P0.filter(p=>(bFilter.cat==='ALL'||p.cat===bFilter.cat)&&(bFilter.genre==='ALL'||p.genre===bFilter.genre)&&p.name.toLowerCase().includes(bFilter.q.toLowerCase())).sort((a,b)=>a.b-b.b||a.num-b.num);
-  const fv=bFilter.bank==='fav';
-  const bl=d.querySelector('#bl');bl.innerHTML=list.length?list.map((p,i)=>`<div class="pitem ${cur.bank===p.b&&cur.num===p.num?'cur':''}" data-i="${i}"><span class="n">${fv?BL[p.b]:''}${pad3(gnum(p.b,p.num))}</span><span class="nm"></span><span class="c">${p.genre?p.genre+' · ':''}${p.cat}</span><span class="st" style="font-size:16px;line-height:1;margin-left:4px;color:${isFav(p.b,p.num)?'#FFD100':'#B3ACCF'}">${isFav(p.b,p.num)?'★':'☆'}</span></div>`).join(''):'<div style="color:#6CC9F5;font-size:13px;padding:10px">'+(fv?'No favorites yet. Click the star next to a sound.':bFilter.bank>=NFB?'Empty user bank. Use SAVE to store your sounds here.':'Nothing matches.')+'</div>';
+  const fv=bFilter.bank==='fav',lb=fv||bFilter.bank==='all';
+  const bl=d.querySelector('#bl');bl.innerHTML=list.length?list.map((p,i)=>`<div class="pitem ${cur.bank===p.b&&cur.num===p.num?'cur':''}" data-i="${i}"><span class="n" title="Program ${gnum(p.b,p.num)}">${lb?BL[p.b]+pad3(p.num):pad3(gnum(p.b,p.num))}</span><span class="nm"></span><span class="c">${p.genre?p.genre+' · ':''}${p.cat}</span><span class="st" style="font-size:16px;line-height:1;margin-left:4px;color:${isFav(p.b,p.num)?'#FFD100':'#B3ACCF'}">${isFav(p.b,p.num)?'★':'☆'}</span></div>`).join(''):'<div style="color:#6CC9F5;font-size:13px;padding:10px">'+(fv?'No favorites yet. Click the star next to a sound.':bFilter.bank>=NFB?'Empty user bank. Use SAVE to store your sounds here.':'Nothing matches.')+'</div>';
   bl.querySelectorAll('.pitem').forEach(it=>{const p=list[+it.dataset.i];it.querySelector('.nm').textContent=p.name;
    it.querySelector('.st').addEventListener('click',e=>{e.stopPropagation();toggleFav(p.b,p.num);const sc=bl.scrollTop;fill();bl.scrollTop=sc;});
    it.addEventListener('click',()=>{loadSlot(p.b,p.num,fv);const sc=bl.scrollTop;fill();bl.scrollTop=sc;});});

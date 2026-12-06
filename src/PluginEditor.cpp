@@ -372,6 +372,7 @@ PawphetEditor::PawphetEditor (PawphetProcessor& p) : AudioProcessorEditor (&p), 
 }
 PawphetEditor::~PawphetEditor() { setLookAndFeel (nullptr); }
 void PawphetEditor::showPage (int p) { content->setPage (p); content->frame(); }
+void PawphetEditor::showBrowser() { content->openBrowser(); content->frame(); }
 juce::Image PawphetEditor::snapshot() { return content->createComponentSnapshot ({ 0, 0, 1600, designH }, true, 1.0f); }
 
 void PawphetEditor::resized()

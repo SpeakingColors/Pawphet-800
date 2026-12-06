@@ -91,6 +91,8 @@ int main()
             ed->showPage (pg); auto img = ed->snapshot(); juce::File f (juce::String (dir) + "/editor_" + juce::String (pg) + ".png"); f.deleteFile();
             juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
         }
+        ed->showPage (0); ed->showBrowser(); auto img = ed->snapshot(); juce::File f (juce::String (dir) + "/editor_browser.png"); f.deleteFile();
+        juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
     }
     std::printf (fails ? "FAILED %d\n" : "ALL PASSED\n", fails); return fails ? 1 : 0;
 }

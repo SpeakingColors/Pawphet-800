@@ -17,6 +17,7 @@ public:
     struct Content;
     void showPage (int p);   // 0 sound, 1 fx, 2 mod (used by the snapshot check)
     juce::Image snapshot();
+    void showBrowser();   // used by the snapshot check
 private:
     PawphetProcessor& proc;
     ui::PawLnF lnf;

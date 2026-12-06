@@ -49,19 +49,21 @@ struct Overlay : juce::Component
 class BrowserDialog : public Overlay, private juce::ListBoxModel
 {
 public:
-    static constexpr int FAV = -1, RECENT = kBanks;
+    static constexpr int FAV = -1, ALL = -2, RECENT = kBanks;
+    static inline bool lastAll = false;   // reopen on ALL SOUNDS if that was the last choice
     BrowserDialog (PawphetProcessor& p, std::function<void()> changed) : Overlay (1160, 600, "PRESETS"), proc (p), onLoaded (std::move (changed))
     {
         const int x = panel.getX() + 18, y = panel.getY() + 40;
         auto chip = [&] (int b, juce::Rectangle<int> r)
         {
             auto* c = new Cell(); c->text = [this, b] { return label (b); }; c->isOn = [this, b] { return bank_ == b; }; c->fontH = 8.5f; c->just = juce::Justification::centredLeft;
-            c->onClick = [this, b] { bank_ = b; refill(); }; c->setBounds (r); addAndMakeVisible (c); cells.add (c);
-            c->onCol = b == FAV ? col::yellow : b == RECENT ? col::teal : col::pink;
+            c->onClick = [this, b] { bank_ = b; lastAll = b == ALL; refill(); }; c->setBounds (r); addAndMakeVisible (c); cells.add (c);
+            c->onCol = b == FAV ? col::yellow : (b == RECENT || b == ALL) ? col::teal : col::pink;
         };
-        chip (FAV, { x, y, 190, 22 });
-        for (int b = 0; b < kBanks; ++b) chip (b, { x, y + 28 + b * 25, 190, 22 });
-        chip (RECENT, { x, y + 28 + kBanks * 25 + 6, 190, 22 });
+        chip (ALL, { x, y, 190, 22 });
+        chip (FAV, { x, y + 25, 190, 22 });
+        for (int b = 0; b < kBanks; ++b) chip (b, { x, y + 53 + b * 25, 190, 22 });
+        chip (RECENT, { x, y + 53 + kBanks * 25 + 6, 190, 22 });
         const int lx = x + 206, lw = panel.getRight() - 18 - lx;
         search.setBounds (lx, y, 360, 24); search.setTextToShowWhenEmpty ("search name, category or genre", col::ice.withAlpha (.4f));
         search.onTextChange = [this] { refill(); }; addAndMakeVisible (search);
@@ -73,16 +75,17 @@ public:
         makeButton ("CLOSE", { panel.getRight() - 98, panel.getBottom() - 40, 80, 26 }, [this] { if (onClose) onClose(); });
         info.setBounds (lx, panel.getBottom() - 40, 700, 26); info.setColour (juce::Label::textColourId, col::ice.withAlpha (.6f)); info.setFont (juce::FontOptions (11.f));
         info.setText ("Click a sound to load it, double click to load and close. Click the star to add or remove a favorite.", juce::dontSendNotification); addAndMakeVisible (info);
-        const int fy = y + 28 + kBanks * 25 + 44;
+        const int fy = y + 53 + kBanks * 25 + 40;
         makeButton ("EXPORT SOUND", { x, fy, 190, 26 }, [this] { exportSound(); });
         makeButton ("EXPORT BANK", { x, fy + 32, 190, 26 }, [this] { exportBank(); });
         makeButton ("IMPORT", { x, fy + 64, 190, 26 }, [this] { importFile(); });
-        bank_ = proc.cur.bank; refill();
+        bank_ = lastAll ? ALL : proc.cur.bank; refill();
     }
     juce::String label (int b) const
     {
         if (b == FAV) return juce::String::fromUTF8 ("\xE2\x98\x85 FAVORITES  ") + juce::String ((int) proc.store.favs.size());
         if (b == RECENT) return "RECENT";
+        if (b == ALL) { int n = 0; for (int i = 0; i < kBanks; ++i) n += (int) proc.store.list (i).size(); return "ALL SOUNDS  " + juce::String (n); }
         const auto n = proc.store.list (b).size();
         return juce::String::charToString (bankLetters[b]) + "   " + bankName (b) + (isUserBank (b) && n == 0 ? "  empty" : "  " + juce::String ((int) n));
     }
@@ -93,7 +96,7 @@ public:
         { if ((q.isEmpty() || (e.name + " " + e.cat + " " + e.genre).toLowerCase().contains (q)) && (cat.isEmpty() || e.cat == cat)) rows.push_back ({ b, e.num, e.name, e.cat, e.genre }); };
         if (bank_ == RECENT) { for (auto& h : proc.store.history) if (auto* e = proc.store.find (h.bank, h.num)) add (h.bank, *e); }
         else if (bank_ == FAV) { for (auto& f : proc.store.favs) if (auto* e = proc.store.find (f.first, f.second)) add (f.first, *e); }
-        else if (q.isNotEmpty()) { for (int b = 0; b < kBanks; ++b) for (auto& e : proc.store.list (b)) add (b, e); }   // search looks through every bank
+        else if (q.isNotEmpty() || bank_ == ALL) { for (int b = 0; b < kBanks; ++b) for (auto& e : proc.store.list (b)) add (b, e); }   // search looks through every bank
         else for (auto& e : proc.store.list (bank_)) add (bank_, e);
         list.updateContent(); list.repaint();
         for (auto* c : cells) c->repaint();
