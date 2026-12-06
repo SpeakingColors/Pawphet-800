@@ -4,42 +4,114 @@ namespace pawphet::fxpresets
 {
 struct Kv { const char* id; double v; };
 struct Preset { const char* name; const char* cat; int n; const Kv* kv; };
-inline constexpr Kv kv0[] = { { "drive", 0.0 } };
-inline constexpr Kv kv1[] = { { "revMix", 0.1 }, { "revSize", 0.67 }, { "revDamp", 0.25 }, { "revPre", 0.0 }, { "revLow", 0.88 }, { "choMix", 0.22 }, { "choRate", 0.6 }, { "choDepth", 0.5 } };
-inline constexpr Kv kv2[] = { { "dlyMix", 0.5 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.34 }, { "dlyTone", 0.4 }, { "revMix", 0.1 }, { "revSize", 0.55 }, { "revLow", 0.7 } };
-inline constexpr Kv kv3[] = { { "dlyMix", 0.35 }, { "dlyDiv", 2.0 }, { "dlyFb", 0.4 }, { "dlyTone", 0.5 }, { "revMix", 0.3 }, { "revSize", 0.82 }, { "revDamp", 0.4 }, { "revPre", 0.1 }, { "revLow", 0.7 }, { "choMix", 0.15 }, { "choRate", 0.3 } };
-inline constexpr Kv kv4[] = { { "ottAmt", 0.35 }, { "choMix", 0.3 }, { "choRate", 0.45 }, { "choDepth", 0.45 }, { "revMix", 0.12 }, { "revSize", 0.55 }, { "revLow", 0.7 } };
-inline constexpr Kv kv5[] = { { "ottAmt", 0.4 }, { "choMix", 0.2 }, { "choRate", 0.4 }, { "choDepth", 0.4 }, { "drive", 0.12 }, { "revMix", 0.12 }, { "revSize", 0.5 }, { "revLow", 0.7 } };
-inline constexpr Kv kv6[] = { { "ottAmt", 0.45 }, { "drive", 0.35 }, { "revMix", 0.08 }, { "revSize", 0.45 }, { "revLow", 0.7 } };
-inline constexpr Kv kv7[] = { { "ottAmt", 0.5 }, { "drive", 0.3 }, { "choMix", 0.25 }, { "choRate", 0.5 }, { "revMix", 0.08 }, { "revSize", 0.5 }, { "revLow", 0.7 } };
-inline constexpr Kv kv8[] = { { "drive", 0.1 }, { "choMix", 0.35 }, { "choRate", 0.25 }, { "choDepth", 0.6 }, { "dlyMix", 0.25 }, { "dlyDiv", 1.0 }, { "dlyFb", 0.4 }, { "dlyTone", 0.45 }, { "revMix", 0.25 }, { "revSize", 0.7 }, { "revDamp", 0.5 }, { "revPre", 0.1 }, { "revLow", 0.5 } };
-inline constexpr Kv kv9[] = { { "drive", 0.25 }, { "choMix", 0.3 }, { "choRate", 0.4 }, { "choDepth", 0.55 }, { "dlyMix", 0.3 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.45 }, { "dlyTone", 0.55 }, { "revMix", 0.2 }, { "revSize", 0.6 }, { "revLow", 0.6 }, { "ottAmt", 0.15 } };
-inline constexpr Kv kv10[] = { { "revMix", 0.45 }, { "revSize", 0.9 }, { "revDamp", 0.45 }, { "revPre", 0.3 }, { "revLow", 0.5 }, { "choMix", 0.3 }, { "choRate", 0.2 }, { "choDepth", 0.6 } };
-inline constexpr Kv kv11[] = { { "dlyMix", 0.3 }, { "dlyDiv", 1.0 }, { "dlyFb", 0.35 }, { "dlyTone", 0.55 }, { "revMix", 0.18 }, { "revSize", 0.5 }, { "revPre", 0.1 }, { "revLow", 0.6 } };
-inline constexpr Kv kv12[] = { { "dlyMix", 0.3 }, { "dlyDiv", 0.0 }, { "dlyFb", 0.6 }, { "dlyTone", 0.5 }, { "revMix", 0.1 }, { "revSize", 0.4 } };
-inline constexpr Kv kv13[] = { { "drive", 0.35 }, { "choMix", 0.18 }, { "choRate", 0.15 }, { "choDepth", 0.3 }, { "revMix", 0.06 }, { "revSize", 0.4 } };
-inline constexpr Kv kv14[] = { { "drive", 0.4 }, { "dlyMix", 0.3 }, { "dlyDiv", 0.0 }, { "dlyFb", 0.2 }, { "dlyTone", 0.25 } };
-inline constexpr Kv kv15[] = { { "ottAmt", 0.3 }, { "drive", 0.2 } };
-inline constexpr Kv kv16[] = { { "revMix", 0.25 }, { "revSize", 0.35 }, { "revDamp", 0.4 }, { "revLow", 0.6 }, { "ottAmt", 0.2 } };
-inline constexpr Preset list[] = {
-  { "Clean", "CLEAN", 0, kv0 },
-  { "Trance 90s Pro", "TRANCE", 8, kv1 },
-  { "Wide Ping Lead", "TRANCE", 7, kv2 },
-  { "Trance Mainliner", "TRANCE", 11, kv3 },
-  { "Swedish Progressive", "TRANCE", 7, kv4 },
-  { "Hands Up Hyper", "HAPPY HC", 8, kv5 },
-  { "Dutch Force Organ", "HARD", 5, kv6 },
-  { "Hoover OTT", "HOOVER", 7, kv7 },
-  { "Synthwave Night", "SYNTHWAVE", 13, kv8 },
-  { "Cyberpunk Wide", "CYBERPUNK", 12, kv9 },
-  { "Cathedral Pad", "PADS", 8, kv10 },
-  { "Pluck Space", "PLUCK", 8, kv11 },
-  { "Eurodance Slap", "PLUCK", 6, kv12 },
-  { "Warm Tape", "WARM", 6, kv13 },
-  { "Lo-fi Slap", "LOFI", 5, kv14 },
-  { "Dance Master Loud", "MASTER", 2, kv15 },
-  { "Big Room Short", "HARD", 5, kv16 },
+struct Rack { const char* name; const char* cat; int mod[8]; };
+inline constexpr Rack list[] = {
+  { "Clean", "CLEAN", { 0, 0, 0, 0, 0, 0, 0, 0 } },
+  { "Trance 90s Pro", "TRANCE", { 0, 1, 0, 2, 0, 1, 0, 0 } },
+  { "Wide Ping Lead", "TRANCE", { 0, 1, 1, 0, 1, 1, 0, 0 } },
+  { "Trance Mainliner", "TRANCE", { 0, 2, 2, 5, 2, 1, 0, 1 } },
+  { "Hoover Tail", "HOOVER", { 2, 4, 0, 0, 0, 3, 0, 3 } },
+  { "Hands Up Hyper", "HAPPY HC", { 1, 2, 0, 3, 0, 8, 1, 2 } },
+  { "Dutch Force Organ", "HARD", { 7, 3, 0, 0, 0, 8, 0, 4 } },
+  { "Synthwave Night", "SYNTHWAVE", { 1, 0, 0, 1, 2, 6, 0, 0 } },
+  { "Cathedral Pad", "PADS", { 0, 9, 4, 1, 0, 4, 0, 0 } },
+  { "Shimmer Dream", "PADS", { 0, 9, 0, 0, 3, 13, 0, 0 } },
+  { "Pluck Space", "PLUCK", { 0, 2, 0, 0, 2, 1, 0, 0 } },
+  { "Bass Tight", "BASS", { 6, 5, 3, 0, 0, 0, 0, 5 } },
+  { "Sub Bass Weight", "BASS", { 1, 6, 3, 0, 0, 0, 0, 0 } },
+  { "Warm Tape", "WARM", { 1, 11, 0, 4, 5, 6, 0, 0 } },
+  { "Mix Ready Lead", "MASTER", { 0, 1, 1, 0, 0, 1, 1, 1 } },
+  { "Big Room Short", "HARD", { 0, 2, 0, 0, 0, 8, 0, 3 } },
 };
-inline constexpr int count = 17;
-inline constexpr const char* keys[] = { "drive", "choMix", "choRate", "choDepth", "dlyMix", "dlyDiv", "dlyFb", "dlyTone", "revMix", "revSize", "revDamp", "revPre", "revLow", "ottAmt" };
+inline constexpr int count = 16;
+inline constexpr const char* keys[] = { "drive", "trans", "fuzz", "drvMix", "choMix", "choRate", "choDepth", "dlyMix", "dlyDiv", "dlyFb", "dlyTone", "dlyType", "dlyShift", "dlyShim", "dlyWide", "dlyDuck", "dlyMod", "revMix", "revType", "revSize", "revDecay", "revDamp", "revPre", "revMod", "revColor", "revShift", "revShim", "revShift2", "revShim2", "revHp", "revLp", "revLevel", "lexMix", "lexMode", "lexBass", "lexXover", "lexShape", "lexSpread", "lexDiff", "lexSpin", "lexWander", "lexEarly", "opMode", "opPr", "opGn", "opMix", "ottAmt", "dmMix", "dmAmt", "dmB1", "dmB2", "dmB3", "dmB4", "dmOut", "e1on", "e1ty", "e1f", "e1g", "e1q", "e1dy", "e1th", "e1dg", "e1sa", "e1am", "e2on", "e2ty", "e2f", "e2g", "e2q", "e2dy", "e2th", "e2dg", "e2sa", "e2am", "e3on", "e3ty", "e3f", "e3g", "e3q", "e3dy", "e3th", "e3dg", "e3sa", "e3am", "e4on", "e4ty", "e4f", "e4g", "e4q", "e4dy", "e4th", "e4dg", "e4sa", "e4am", "e5on", "e5ty", "e5f", "e5g", "e5q", "e5dy", "e5th", "e5dg", "e5sa", "e5am", "e6on", "e6ty", "e6f", "e6g", "e6q", "e6dy", "e6th", "e6dg", "e6sa", "e6am", "e7on", "e7ty", "e7f", "e7g", "e7q", "e7dy", "e7th", "e7dg", "e7sa", "e7am", "e8on", "e8ty", "e8f", "e8g", "e8q", "e8dy", "e8th", "e8dg", "e8sa", "e8am" };
+struct Module { const char* id; int nk; const char* const* keys; int np; const Preset* presets; };
+inline constexpr const char* mk0[] = { "drive", "trans", "fuzz", "drvMix" };
+inline constexpr Kv mp0_0[] = { { "", 0.0 } };
+inline constexpr Kv mp0_1[] = { { "drive", 0.25 }, { "drvMix", 0.6 } };
+inline constexpr Kv mp0_2[] = { { "drive", 0.45 }, { "trans", 0.2 } };
+inline constexpr Kv mp0_3[] = { { "trans", 0.5 }, { "drive", 0.15 } };
+inline constexpr Kv mp0_4[] = { { "fuzz", 0.45 }, { "drive", 0.2 }, { "drvMix", 0.8 } };
+inline constexpr Kv mp0_5[] = { { "drive", 0.6 }, { "trans", 0.4 }, { "fuzz", 0.2 } };
+inline constexpr Kv mp0_6[] = { { "trans", 0.35 }, { "fuzz", 0.25 }, { "drvMix", 0.7 } };
+inline constexpr Kv mp0_7[] = { { "drive", 0.55 }, { "trans", 0.5 }, { "fuzz", 0.4 } };
+inline constexpr Preset mpl0[] = { { "Off", "", 0, mp0_0 }, { "Warm Glue", "", 2, mp0_1 }, { "Tube Lead", "", 2, mp0_2 }, { "Transistor Bite", "", 2, mp0_3 }, { "Fuzz Saw", "", 3, mp0_4 }, { "Hard Dance Crunch", "", 3, mp0_5 }, { "Bass Grit", "", 3, mp0_6 }, { "Full Stack", "", 3, mp0_7 } };
+inline constexpr const char* mk1[] = { "e1on", "e1ty", "e1f", "e1g", "e1q", "e1dy", "e1th", "e1dg", "e1sa", "e1am", "e2on", "e2ty", "e2f", "e2g", "e2q", "e2dy", "e2th", "e2dg", "e2sa", "e2am", "e3on", "e3ty", "e3f", "e3g", "e3q", "e3dy", "e3th", "e3dg", "e3sa", "e3am", "e4on", "e4ty", "e4f", "e4g", "e4q", "e4dy", "e4th", "e4dg", "e4sa", "e4am", "e5on", "e5ty", "e5f", "e5g", "e5q", "e5dy", "e5th", "e5dg", "e5sa", "e5am", "e6on", "e6ty", "e6f", "e6g", "e6q", "e6dy", "e6th", "e6dg", "e6sa", "e6am", "e7on", "e7ty", "e7f", "e7g", "e7q", "e7dy", "e7th", "e7dg", "e7sa", "e7am", "e8on", "e8ty", "e8f", "e8g", "e8q", "e8dy", "e8th", "e8dg", "e8sa", "e8am" };
+inline constexpr Kv mp1_0[] = { { "", 0.0 } };
+inline constexpr Kv mp1_1[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 120.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 400.0 }, { "e2g", -2.0 }, { "e2q", 1.0 } };
+inline constexpr Kv mp1_2[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 140.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 2800.0 }, { "e2g", 3.0 }, { "e2q", 0.9 }, { "e3on", 1.0 }, { "e3ty", 2.0 }, { "e3f", 8000.0 }, { "e3g", 2.0 }, { "e3q", 1.0 } };
+inline constexpr Kv mp1_3[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 120.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 4.0 }, { "e2f", 11000.0 }, { "e2g", 0.0 }, { "e2q", 0.71 }, { "e3on", 1.0 }, { "e3ty", 0.0 }, { "e3f", 3500.0 }, { "e3g", -2.0 }, { "e3q", 1.2 } };
+inline constexpr Kv mp1_4[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 100.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 3200.0 }, { "e2g", 0.0 }, { "e2q", 2.0 }, { "e2dy", 1.0 }, { "e2th", -26.0 }, { "e2dg", -6.0 }, { "e3on", 1.0 }, { "e3ty", 2.0 }, { "e3f", 9000.0 }, { "e3g", 1.5 }, { "e3q", 1.0 } };
+inline constexpr Kv mp1_5[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 30.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 1.0 }, { "e2f", 80.0 }, { "e2g", 2.0 }, { "e2q", 1.0 }, { "e3on", 1.0 }, { "e3ty", 0.0 }, { "e3f", 300.0 }, { "e3g", -3.0 }, { "e3q", 1.1 }, { "e4on", 1.0 }, { "e4ty", 4.0 }, { "e4f", 6000.0 }, { "e4g", 0.0 }, { "e4q", 0.71 } };
+inline constexpr Kv mp1_6[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 24.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 1.0 }, { "e2f", 60.0 }, { "e2g", 4.0 }, { "e2q", 1.0 }, { "e3on", 1.0 }, { "e3ty", 0.0 }, { "e3f", 250.0 }, { "e3g", -2.0 }, { "e3q", 1.0 }, { "e4on", 1.0 }, { "e4ty", 4.0 }, { "e4f", 4000.0 }, { "e4g", 0.0 }, { "e4q", 0.71 } };
+inline constexpr Kv mp1_7[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 28.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 110.0 }, { "e2g", 2.0 }, { "e2q", 1.0 }, { "e2sa", 6.0 }, { "e2am", 0.35 }, { "e3on", 1.0 }, { "e3ty", 0.0 }, { "e3f", 300.0 }, { "e3g", -2.0 }, { "e3q", 1.0 } };
+inline constexpr Kv mp1_8[] = { { "e1on", 1.0 }, { "e1ty", 0.0 }, { "e1f", 600.0 }, { "e1g", -5.0 }, { "e1q", 0.8 } };
+inline constexpr Kv mp1_9[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 200.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 500.0 }, { "e2g", -2.0 }, { "e2q", 1.0 }, { "e3on", 1.0 }, { "e3ty", 2.0 }, { "e3f", 8000.0 }, { "e3g", 3.0 }, { "e3q", 1.0 } };
+inline constexpr Kv mp1_10[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 400.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 4.0 }, { "e2f", 3200.0 }, { "e2g", 0.0 }, { "e2q", 0.71 }, { "e3on", 1.0 }, { "e3ty", 0.0 }, { "e3f", 1400.0 }, { "e3g", 4.0 }, { "e3q", 1.5 } };
+inline constexpr Kv mp1_11[] = { { "e1on", 1.0 }, { "e1ty", 3.0 }, { "e1f", 120.0 }, { "e1g", 0.0 }, { "e1q", 1.0 }, { "e2on", 1.0 }, { "e2ty", 0.0 }, { "e2f", 2500.0 }, { "e2g", 2.0 }, { "e2q", 1.0 }, { "e2sa", 2.0 }, { "e2am", 0.4 } };
+inline constexpr Kv mp1_12[] = { { "e1on", 1.0 }, { "e1ty", 6.0 }, { "e1f", 700.0 }, { "e1g", 6.0 }, { "e1q", 2.0 } };
+inline constexpr Preset mpl1[] = { { "Flat", "", 0, mp1_0 }, { "Lead Clean", "", 10, mp1_1 }, { "Lead Presence", "", 15, mp1_2 }, { "Lead Soft Top", "", 15, mp1_3 }, { "Hoover De-Harsh (dynamic)", "", 18, mp1_4 }, { "Bass Tight", "", 20, mp1_5 }, { "Bass Sub Boost", "", 20, mp1_6 }, { "Bass Fat Cat", "", 17, mp1_7 }, { "Mid Scoop", "", 5, mp1_8 }, { "Pad Wide Air", "", 15, mp1_9 }, { "Telephone", "", 15, mp1_10 }, { "Warm Lead (tube)", "", 12, mp1_11 }, { "Vowel Ah (formant)", "", 5, mp1_12 } };
+inline constexpr const char* mk2[] = { "opMode", "opPr", "opGn", "opMix" };
+inline constexpr Kv mp2_0[] = { { "", 0.0 } };
+inline constexpr Kv mp2_1[] = { { "opMode", 0.0 }, { "opPr", 22.0 }, { "opGn", 50.0 }, { "opMix", 1.0 } };
+inline constexpr Kv mp2_2[] = { { "opMode", 0.0 }, { "opPr", 30.0 }, { "opGn", 54.0 }, { "opMix", 0.85 } };
+inline constexpr Kv mp2_3[] = { { "opMode", 0.0 }, { "opPr", 35.0 }, { "opGn", 52.0 }, { "opMix", 1.0 } };
+inline constexpr Kv mp2_4[] = { { "opMode", 0.0 }, { "opPr", 15.0 }, { "opGn", 50.0 }, { "opMix", 1.0 } };
+inline constexpr Kv mp2_5[] = { { "opMode", 1.0 }, { "opPr", 40.0 }, { "opGn", 58.0 }, { "opMix", 0.7 } };
+inline constexpr Kv mp2_6[] = { { "opMode", 0.0 }, { "opPr", 55.0 }, { "opGn", 60.0 }, { "opMix", 0.45 } };
+inline constexpr Preset mpl2[] = { { "Off", "", 0, mp2_0 }, { "Thick Saw", "", 4, mp2_1 }, { "Lead Thicken", "", 4, mp2_2 }, { "Bass Smooth", "", 4, mp2_3 }, { "Pad Level", "", 4, mp2_4 }, { "Limit Squash", "", 4, mp2_5 }, { "Parallel Thick", "", 4, mp2_6 } };
+inline constexpr const char* mk3[] = { "choMix", "choRate", "choDepth" };
+inline constexpr Kv mp3_0[] = { { "", 0.0 } };
+inline constexpr Kv mp3_1[] = { { "choMix", 0.3 }, { "choRate", 0.25 }, { "choDepth", 0.6 } };
+inline constexpr Kv mp3_2[] = { { "choMix", 0.22 }, { "choRate", 0.6 }, { "choDepth", 0.5 } };
+inline constexpr Kv mp3_3[] = { { "choMix", 0.35 }, { "choRate", 0.45 }, { "choDepth", 0.7 } };
+inline constexpr Kv mp3_4[] = { { "choMix", 0.15 }, { "choRate", 0.3 }, { "choDepth", 0.3 } };
+inline constexpr Kv mp3_5[] = { { "choMix", 0.3 }, { "choRate", 0.8 }, { "choDepth", 0.4 } };
+inline constexpr Preset mpl3[] = { { "Off", "", 0, mp3_0 }, { "Lush Slow", "", 3, mp3_1 }, { "90s Trance", "", 3, mp3_2 }, { "Wide Shimmer", "", 3, mp3_3 }, { "Subtle", "", 3, mp3_4 }, { "Fast Vibe", "", 3, mp3_5 } };
+inline constexpr const char* mk4[] = { "dlyMix", "dlyDiv", "dlyFb", "dlyTone", "dlyType", "dlyShift", "dlyShim", "dlyWide", "dlyDuck", "dlyMod" };
+inline constexpr Kv mp4_0[] = { { "", 0.0 } };
+inline constexpr Kv mp4_1[] = { { "dlyMix", 0.25 }, { "dlyType", 2.0 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.34 }, { "dlyTone", 0.4 } };
+inline constexpr Kv mp4_2[] = { { "dlyMix", 0.3 }, { "dlyType", 0.0 }, { "dlyDiv", 2.0 }, { "dlyFb", 0.4 }, { "dlyTone", 0.5 } };
+inline constexpr Kv mp4_3[] = { { "dlyMix", 0.35 }, { "dlyType", 0.0 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.55 }, { "dlyShift", 12.0 }, { "dlyShim", 0.7 } };
+inline constexpr Kv mp4_4[] = { { "dlyMix", 0.35 }, { "dlyType", 0.0 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.6 }, { "dlyShift", 12.0 }, { "dlyShim", 0.6 }, { "dlyTone", 0.45 } };
+inline constexpr Kv mp4_5[] = { { "dlyMix", 0.3 }, { "dlyType", 1.0 }, { "dlyDiv", 1.0 }, { "dlyFb", 0.45 }, { "dlyTone", 0.35 }, { "dlyMod", 0.5 } };
+inline constexpr Kv mp4_6[] = { { "dlyMix", 0.3 }, { "dlyType", 3.0 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.45 }, { "dlyMod", 0.5 } };
+inline constexpr Kv mp4_7[] = { { "dlyMix", 0.4 }, { "dlyType", 4.0 }, { "dlyDiv", 3.0 }, { "dlyFb", 0.4 } };
+inline constexpr Kv mp4_8[] = { { "dlyMix", 0.4 }, { "dlyType", 0.0 }, { "dlyDiv", 2.0 }, { "dlyFb", 0.5 }, { "dlyDuck", 0.7 } };
+inline constexpr Kv mp4_9[] = { { "dlyMix", 0.3 }, { "dlyType", 0.0 }, { "dlyDiv", 0.0 }, { "dlyFb", 0.6 }, { "dlyTone", 0.5 } };
+inline constexpr Preset mpl4[] = { { "Off", "", 0, mp4_0 }, { "Wide Ping Lead", "", 5, mp4_1 }, { "Dotted Echo", "", 5, mp4_2 }, { "Octave Echo", "", 6, mp4_3 }, { "Rising Stairs", "", 7, mp4_4 }, { "Tape Echo", "", 6, mp4_5 }, { "Chorus Echo", "", 5, mp4_6 }, { "Reverse Echo", "", 4, mp4_7 }, { "Ducked Dotted", "", 5, mp4_8 }, { "Eurodance Slap", "", 5, mp4_9 } };
+inline constexpr const char* mk5[] = { "revMix", "revType", "revSize", "revDecay", "revDamp", "revPre", "revMod", "revColor", "revShift", "revShim", "revShift2", "revShim2", "revHp", "revLp", "revLevel", "lexMix", "lexMode", "lexBass", "lexXover", "lexShape", "lexSpread", "lexDiff", "lexSpin", "lexWander", "lexEarly" };
+inline constexpr Kv mp5_0[] = { { "", 0.0 } };
+inline constexpr Kv mp5_1[] = { { "revMix", 0.1 }, { "revType", 0.0 }, { "revDecay", 0.5 }, { "revHp", 400.0 }, { "revDamp", 7000.0 } };
+inline constexpr Kv mp5_2[] = { { "revMix", 0.4 }, { "revType", 1.0 }, { "revDecay", 0.75 }, { "revSize", 1.2 }, { "revShim", 0.45 }, { "revHp", 200.0 }, { "revLp", 9000.0 } };
+inline constexpr Kv mp5_3[] = { { "revMix", 0.23 }, { "revType", 1.0 }, { "revDecay", 0.92 }, { "revPre", 204.0 }, { "revHp", 290.0 }, { "revLp", 4950.0 } };
+inline constexpr Kv mp5_4[] = { { "revMix", 0.45 }, { "revType", 1.0 }, { "revDecay", 0.9 }, { "revSize", 1.5 }, { "revPre", 60.0 }, { "revShim", 0.6 }, { "revShift2", 7.0 }, { "revShim2", 0.25 }, { "revHp", 250.0 }, { "revLp", 8000.0 } };
+inline constexpr Kv mp5_5[] = { { "revMix", 0.3 }, { "revType", 0.0 }, { "revDecay", 0.25 }, { "revHp", 150.0 }, { "revLp", 12000.0 } };
+inline constexpr Kv mp5_6[] = { { "revMix", 0.35 }, { "revType", 2.0 }, { "revDecay", 0.7 }, { "revMod", 0.6 }, { "revColor", 0.2 }, { "revHp", 180.0 }, { "revLp", 10000.0 } };
+inline constexpr Kv mp5_7[] = { { "revMix", 0.5 }, { "revType", 1.0 }, { "revDecay", 0.85 }, { "revSize", 1.4 }, { "revShift", -12.0 }, { "revShim", 0.5 }, { "revHp", 120.0 }, { "revLp", 5000.0 } };
+inline constexpr Kv mp5_8[] = { { "revMix", 0.25 }, { "revType", 5.0 }, { "revDecay", 0.35 }, { "revHp", 200.0 }, { "revLp", 9000.0 } };
+inline constexpr Kv mp5_9[] = { { "revMix", 0.2 }, { "revType", 3.0 }, { "revDecay", 0.3 }, { "revPre", 5.0 }, { "revHp", 150.0 } };
+inline constexpr Kv mp5_10[] = { { "lexMix", 1.0 }, { "revMix", 0.3 }, { "revDecay", 0.68 }, { "revSize", 1.4 }, { "revPre", 25.0 }, { "lexBass", 1.4 }, { "lexShape", 0.55 }, { "lexSpread", 0.55 }, { "lexDiff", 0.55 }, { "lexSpin", 0.55 }, { "lexWander", 0.65 }, { "lexMode", 0.0 } };
+inline constexpr Kv mp5_11[] = { { "lexMix", 1.0 }, { "revMix", 0.3 }, { "revDecay", 0.82 }, { "revSize", 1.5 }, { "revPre", 40.0 }, { "lexBass", 1.5 }, { "lexShape", 0.7 }, { "lexSpread", 0.7 }, { "lexDiff", 0.7 }, { "lexSpin", 0.7 }, { "lexWander", 0.8 }, { "lexMode", 1.0 } };
+inline constexpr Kv mp5_12[] = { { "lexMix", 1.0 }, { "revMix", 0.25 }, { "revDecay", 0.3 }, { "revSize", 0.6 }, { "lexShape", 0.0 }, { "lexSpread", 0.1 }, { "lexDiff", 1.0 }, { "lexSpin", 0.3 }, { "lexWander", 0.2 }, { "lexMode", 2.0 }, { "lexEarly", 0.15 } };
+inline constexpr Kv mp5_13[] = { { "lexMix", 0.6 }, { "revMix", 0.35 }, { "revDecay", 0.85 }, { "revSize", 1.5 }, { "revPre", 50.0 }, { "revShim", 0.5 }, { "lexBass", 1.3 }, { "lexShape", 0.6 }, { "lexSpread", 0.6 }, { "lexSpin", 0.6 }, { "lexWander", 0.7 }, { "lexMode", 1.0 } };
+inline constexpr Kv mp5_14[] = { { "lexMix", 1.0 }, { "revMix", 0.28 }, { "revDecay", 0.5 }, { "lexMode", 3.0 }, { "lexEarly", 0.6 } };
+inline constexpr Kv mp5_15[] = { { "lexMix", 1.0 }, { "revMix", 0.2 }, { "revDecay", 0.35 }, { "lexMode", 4.0 }, { "lexEarly", 0.7 } };
+inline constexpr Preset mpl5[] = { { "Off", "", 0, mp5_0 }, { "Trance 90s Pro", "", 5, mp5_1 }, { "Shimmer Pad Bloom", "", 7, mp5_2 }, { "Hoover Lead Tail", "", 6, mp5_3 }, { "Octave Up Cathedral", "", 10, mp5_4 }, { "Plate Snare", "", 5, mp5_5 }, { "Velvet Wash", "", 7, mp5_6 }, { "Down Drone", "", 8, mp5_7 }, { "Big Room Short", "", 5, mp5_8 }, { "Tight Room", "", 5, mp5_9 }, { "Lexicat Large Hall", "", 12, mp5_10 }, { "Lexicat Random Bloom", "", 12, mp5_11 }, { "Lexicat Tight Plate", "", 11, mp5_12 }, { "Lexicat Shimmer", "", 12, mp5_13 }, { "Lexicat Chamber Vocal", "", 5, mp5_14 }, { "Lexicat Small Room", "", 5, mp5_15 } };
+inline constexpr const char* mk6[] = { "ottAmt" };
+inline constexpr Kv mp6_0[] = { { "", 0.0 } };
+inline constexpr Kv mp6_1[] = { { "ottAmt", 0.25 } };
+inline constexpr Kv mp6_2[] = { { "ottAmt", 0.45 } };
+inline constexpr Kv mp6_3[] = { { "ottAmt", 0.7 } };
+inline constexpr Preset mpl6[] = { { "Off", "", 0, mp6_0 }, { "Light", "", 1, mp6_1 }, { "Medium", "", 1, mp6_2 }, { "Full Squash", "", 1, mp6_3 } };
+inline constexpr const char* mk7[] = { "dmMix", "dmAmt", "dmB1", "dmB2", "dmB3", "dmB4", "dmOut" };
+inline constexpr Kv mp7_0[] = { { "", 0.0 } };
+inline constexpr Kv mp7_1[] = { { "dmMix", 0.75 }, { "dmAmt", 0.55 }, { "dmB1", 0.0 }, { "dmB2", 1.0 }, { "dmB3", 1.0 }, { "dmB4", 1.0 } };
+inline constexpr Kv mp7_2[] = { { "dmMix", 0.5 }, { "dmAmt", 0.35 } };
+inline constexpr Kv mp7_3[] = { { "dmMix", 0.8 }, { "dmAmt", 0.65 }, { "dmOut", -1.0 } };
+inline constexpr Kv mp7_4[] = { { "dmMix", 0.9 }, { "dmAmt", 0.8 }, { "dmOut", -2.0 } };
+inline constexpr Kv mp7_5[] = { { "dmMix", 0.7 }, { "dmAmt", 0.5 }, { "dmB1", 0.0 }, { "dmB2", 0.3 }, { "dmB3", 0.8 }, { "dmB4", 1.0 } };
+inline constexpr Preset mpl7[] = { { "Off", "", 0, mp7_0 }, { "Trance Master 2", "", 6, mp7_1 }, { "Gentle Glue", "", 2, mp7_2 }, { "Loud Lead", "", 3, mp7_3 }, { "Hard Dance Slam", "", 3, mp7_4 }, { "Highs Tamer", "", 6, mp7_5 } };
+inline constexpr Module modules[] = { { "drive", 4, mk0, 8, mpl0 }, { "eq", 80, mk1, 13, mpl1 }, { "opto", 4, mk2, 7, mpl2 }, { "chorus", 3, mk3, 6, mpl3 }, { "delay", 10, mk4, 10, mpl4 }, { "reverb", 25, mk5, 16, mpl5 }, { "ott", 1, mk6, 4, mpl6 }, { "dm", 7, mk7, 6, mpl7 } };
+inline constexpr int moduleCount = 8;
 }

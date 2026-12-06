@@ -15,6 +15,8 @@ public:
     void paint (juce::Graphics&) override {}
     void resized() override;
     struct Content;
+    void showPage (int p);   // 0 sound, 1 fx, 2 mod (used by the snapshot check)
+    juce::Image snapshot();
 private:
     PawphetProcessor& proc;
     ui::PawLnF lnf;

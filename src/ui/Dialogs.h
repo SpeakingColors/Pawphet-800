@@ -44,32 +44,52 @@ struct Overlay : juce::Component
 };
 
 // ---------------- preset browser ----------------
+// Left: favorites, banks A to N and recent. Right: search, category and the list. Numbers count across banks
+// (B085 is program 213). Click the star of a row to add it to the favorites.
 class BrowserDialog : public Overlay, private juce::ListBoxModel
 {
 public:
-    BrowserDialog (PawphetProcessor& p, std::function<void()> changed) : Overlay (900, 560, "PRESETS"), proc (p), onLoaded (std::move (changed))
+    static constexpr int FAV = -1, RECENT = kBanks;
+    BrowserDialog (PawphetProcessor& p, std::function<void()> changed) : Overlay (1160, 600, "PRESETS"), proc (p), onLoaded (std::move (changed))
     {
-        for (int b = 0; b <= 6; ++b) { auto* c = bankChip (b); c->setBounds (panel.getX() + 18 + b * 54, panel.getY() + 40, 50, 22); }
-        auto* rc = new Cell(); rc->text = [] { return juce::String ("RECENT"); }; rc->isOn = [this] { return bank_ == 7; }; rc->onClick = [this] { bank_ = 7; refill(); };
-        rc->setBounds (panel.getX() + 18 + 7 * 54, panel.getY() + 40, 70, 22); addAndMakeVisible (rc); cells.add (rc);
-        search.setBounds (panel.getX() + 18, panel.getY() + 72, 330, 24); search.setTextToShowWhenEmpty ("search name, category or genre", col::ice.withAlpha (.4f));
+        const int x = panel.getX() + 18, y = panel.getY() + 40;
+        auto chip = [&] (int b, juce::Rectangle<int> r)
+        {
+            auto* c = new Cell(); c->text = [this, b] { return label (b); }; c->isOn = [this, b] { return bank_ == b; }; c->fontH = 8.5f; c->just = juce::Justification::centredLeft;
+            c->onClick = [this, b] { bank_ = b; refill(); }; c->setBounds (r); addAndMakeVisible (c); cells.add (c);
+            c->onCol = b == FAV ? col::yellow : b == RECENT ? col::teal : col::pink;
+        };
+        chip (FAV, { x, y, 190, 22 });
+        for (int b = 0; b < kBanks; ++b) chip (b, { x, y + 28 + b * 25, 190, 22 });
+        chip (RECENT, { x, y + 28 + kBanks * 25 + 6, 190, 22 });
+        const int lx = x + 206, lw = panel.getRight() - 18 - lx;
+        search.setBounds (lx, y, 360, 24); search.setTextToShowWhenEmpty ("search name, category or genre", col::ice.withAlpha (.4f));
         search.onTextChange = [this] { refill(); }; addAndMakeVisible (search);
-        catBox.setBounds (panel.getX() + 360, panel.getY() + 72, 160, 24); catBox.addItem ("ALL CATEGORIES", 1);
-        juce::StringArray cats; for (auto& f : factory) if (! cats.contains (f.cat)) cats.add (f.cat);
+        catBox.setBounds (lx + 372, y, 180, 24); catBox.addItem ("ALL CATEGORIES", 1);
+        juce::StringArray cats; for (int b = 0; b < factoryBankCount; ++b) for (int i = 0; i < factoryBanks[b].n; ++i) if (! cats.contains (factoryBanks[b].p[i].cat)) cats.add (factoryBanks[b].p[i].cat);
         cats.sort (false); for (int i = 0; i < cats.size(); ++i) catBox.addItem (cats[i], i + 2);
         catBox.setSelectedId (1, juce::dontSendNotification); catBox.onChange = [this] { refill(); }; addAndMakeVisible (catBox);
-        list.setModel (this); list.setBounds (panel.getX() + 18, panel.getY() + 106, panel.getWidth() - 36, panel.getHeight() - 160); list.setRowHeight (24); addAndMakeVisible (list);
+        list.setModel (this); list.setBounds (lx, y + 34, lw, panel.getBottom() - 60 - (y + 34)); list.setRowHeight (24); addAndMakeVisible (list);
         makeButton ("CLOSE", { panel.getRight() - 98, panel.getBottom() - 40, 80, 26 }, [this] { if (onClose) onClose(); });
-        info.setBounds (panel.getX() + 18, panel.getBottom() - 40, 600, 26); info.setColour (juce::Label::textColourId, col::ice.withAlpha (.6f)); info.setFont (juce::FontOptions (11.f));
-        info.setText ("Click a sound to load it. Double click to load and close.", juce::dontSendNotification); addAndMakeVisible (info);
+        info.setBounds (lx, panel.getBottom() - 40, 700, 26); info.setColour (juce::Label::textColourId, col::ice.withAlpha (.6f)); info.setFont (juce::FontOptions (11.f));
+        info.setText ("Click a sound to load it, double click to load and close. Click the star to add or remove a favorite.", juce::dontSendNotification); addAndMakeVisible (info);
         bank_ = proc.cur.bank; refill();
+    }
+    juce::String label (int b) const
+    {
+        if (b == FAV) return juce::String::fromUTF8 ("\xE2\x98\x85 FAVORITES  ") + juce::String ((int) proc.store.favs.size());
+        if (b == RECENT) return "RECENT";
+        const auto n = proc.store.list (b).size();
+        return juce::String::charToString (bankLetters[b]) + "   " + bankName (b) + (isUserBank (b) && n == 0 ? "  empty" : "  " + juce::String ((int) n));
     }
     void refill()
     {
         rows.clear(); const auto q = search.getText().trim().toLowerCase(); const juce::String cat = catBox.getSelectedId() > 1 ? catBox.getText() : juce::String();
         auto add = [&] (int b, const PresetEntry& e)
         { if ((q.isEmpty() || (e.name + " " + e.cat + " " + e.genre).toLowerCase().contains (q)) && (cat.isEmpty() || e.cat == cat)) rows.push_back ({ b, e.num, e.name, e.cat, e.genre }); };
-        if (bank_ == 7) { for (auto& h : proc.store.history) if (auto* e = proc.store.find (h.bank, h.num)) add (h.bank, *e); }
+        if (bank_ == RECENT) { for (auto& h : proc.store.history) if (auto* e = proc.store.find (h.bank, h.num)) add (h.bank, *e); }
+        else if (bank_ == FAV) { for (auto& f : proc.store.favs) if (auto* e = proc.store.find (f.first, f.second)) add (f.first, *e); }
+        else if (q.isNotEmpty()) { for (int b = 0; b < kBanks; ++b) for (auto& e : proc.store.list (b)) add (b, e); }   // search looks through every bank
         else for (auto& e : proc.store.list (bank_)) add (bank_, e);
         list.updateContent(); list.repaint();
         for (auto* c : cells) c->repaint();
@@ -78,25 +98,28 @@ private:
     struct Row { int bank, num; juce::String name, cat, genre; };
     PawphetProcessor& proc; std::function<void()> onLoaded; int bank_ = 0; std::vector<Row> rows; juce::OwnedArray<Cell> cells;
     juce::TextEditor search; juce::ComboBox catBox; juce::ListBox list; juce::Label info;
-    Cell* bankChip (int b)
-    {
-        auto* c = new Cell(); c->text = [b] { return "BANK " + juce::String::charToString (bankLetters[b]); }; c->isOn = [this, b] { return bank_ == b; }; c->fontH = 8.5f;
-        c->onClick = [this, b] { bank_ = b; refill(); }; addAndMakeVisible (c); cells.add (c); return c;
-    }
     int getNumRows() override { return (int) rows.size(); }
     void paintListBoxItem (int r, juce::Graphics& g, int w, int h, bool sel) override
     {
         if (r >= (int) rows.size()) return; const auto& x = rows[(size_t) r];
-        const bool cur = x.bank == proc.cur.bank && x.num == proc.cur.num;
+        const bool cur = x.bank == proc.cur.bank && x.num == proc.cur.num, fav = proc.store.isFav (x.bank, x.num);
         if (sel) { g.setColour (col::pink.withAlpha (.25f)); g.fillRect (0, 0, w, h); }
         g.setFont (juce::FontOptions (12.f, juce::Font::bold)); g.setColour (cur ? col::pink : col::lav);
-        g.drawText (juce::String::charToString (bankLetters[x.bank]) + juce::String (x.num).paddedLeft ('0', 3), 8, 0, 60, h, juce::Justification::left, false);
-        g.setColour (cur ? col::pink : col::ice); g.drawText (x.name, 74, 0, 360, h, juce::Justification::left, false);
-        g.setColour (col::teal); g.drawText (x.cat, 450, 0, 160, h, juce::Justification::left, false);
-        g.setColour (col::ice.withAlpha (.5f)); g.drawText (x.genre, 620, 0, 220, h, juce::Justification::left, false);
+        const auto numTxt = isUserBank (x.bank) ? juce::String::charToString (bankLetters[x.bank]) + juce::String (x.num).paddedLeft ('0', 3) : juce::String (globalNum (x.bank, x.num)).paddedLeft ('0', 3);
+        g.drawText (numTxt, 8, 0, 60, h, juce::Justification::left, false);
+        g.setColour (col::ice.withAlpha (.45f)); g.setFont (juce::FontOptions (10.f)); g.drawText (juce::String::charToString (bankLetters[x.bank]) + juce::String (x.num).paddedLeft ('0', 3), 64, 0, 50, h, juce::Justification::left, false);
+        g.setFont (juce::FontOptions (12.f, juce::Font::bold)); g.setColour (cur ? col::pink : col::ice); g.drawText (x.name, 118, 0, 340, h, juce::Justification::left, false);
+        g.setColour (col::teal); g.drawText (x.cat, 470, 0, 140, h, juce::Justification::left, false);
+        g.setColour (col::ice.withAlpha (.5f)); g.drawText (x.genre, 620, 0, 200, h, juce::Justification::left, false);
+        g.setColour (fav ? col::yellow : col::ice.withAlpha (.4f)); g.setFont (juce::FontOptions (15.f)); g.drawText (juce::String::fromUTF8 (fav ? "\xE2\x98\x85" : "\xE2\x98\x86"), w - 34, 0, 26, h, juce::Justification::centred, false);
     }
-    void listBoxItemClicked (int r, const juce::MouseEvent&) override { load (r); }
-    void listBoxItemDoubleClicked (int r, const juce::MouseEvent&) override { load (r); if (onClose) onClose(); }
+    void listBoxItemClicked (int r, const juce::MouseEvent& e) override
+    {
+        if (r < 0 || r >= (int) rows.size()) return;
+        if (e.x > list.getWidth() - 44) { proc.store.toggleFav (rows[(size_t) r].bank, rows[(size_t) r].num); if (bank_ == FAV) refill(); list.repaint(); for (auto* c : cells) c->repaint(); onLoaded(); return; }
+        load (r);
+    }
+    void listBoxItemDoubleClicked (int r, const juce::MouseEvent& e) override { if (e.x > list.getWidth() - 44) return; load (r); if (onClose) onClose(); }
     void load (int r) { if (r >= 0 && r < (int) rows.size()) { proc.loadPreset (rows[(size_t) r].bank, rows[(size_t) r].num); onLoaded(); list.repaint(); } }
 };
 
@@ -108,16 +131,16 @@ public:
     {
         const int x = panel.getX() + 20, y = panel.getY();
         name.setBounds (x, y + 62, 520, 26); name.setText (proc.cur.name.isEmpty() ? "My Sound" : proc.cur.name, false); name.setInputRestrictions (24); addAndMakeVisible (name);
-        bank_ = proc.cur.bank >= 1 ? proc.cur.bank : 1;
-        for (int b = 1; b <= 6; ++b)
+        bank_ = isUserBank (proc.cur.bank) ? proc.cur.bank : kFactoryBanks;
+        for (int b = kFactoryBanks; b < kBanks; ++b)
         {
             auto* c = new Cell(); c->text = [b] { return "BANK " + juce::String::charToString (bankLetters[b]); }; c->isOn = [this, b] { return bank_ == b; };
             c->onClick = [this, b] { bank_ = b; slot.setText (juce::String (nextFree (b)), false); confirm = false; layoutButtons(); repaint(); for (auto* o : cells) o->repaint(); };
-            c->setBounds (x + (b - 1) * 66, y + 114, 62, 22); addAndMakeVisible (c); cells.add (c);
+            c->setBounds (x + (b - kFactoryBanks) * 66, y + 114, 62, 22); addAndMakeVisible (c); cells.add (c);
         }
-        slot.setBounds (x + 60, y + 154, 70, 26); slot.setInputRestrictions (3, "0123456789"); slot.setText (juce::String (proc.cur.bank >= 1 ? proc.cur.num : nextFree (bank_)), false); addAndMakeVisible (slot);
+        slot.setBounds (x + 60, y + 154, 70, 26); slot.setInputRestrictions (3, "0123456789"); slot.setText (juce::String (isUserBank (proc.cur.bank) ? proc.cur.num : nextFree (bank_)), false); addAndMakeVisible (slot);
         cat.setBounds (x + 300, y + 154, 220, 26);
-        juce::StringArray cats; for (auto& f : factory) if (! cats.contains (f.cat)) cats.add (f.cat); cats.sort (false); cats.add ("USER");
+        juce::StringArray cats; for (int b = 0; b < factoryBankCount; ++b) for (int i = 0; i < factoryBanks[b].n; ++i) if (! cats.contains (factoryBanks[b].p[i].cat)) cats.add (factoryBanks[b].p[i].cat); cats.sort (false); cats.add ("USER");
         for (int i = 0; i < cats.size(); ++i) cat.addItem (cats[i], i + 1);
         cat.setText (proc.cur.cat.isEmpty() ? "USER" : proc.cur.cat, juce::dontSendNotification); addAndMakeVisible (cat);
         msg.setBounds (x, y + 196, 520, 40); msg.setFont (juce::FontOptions (12.f)); msg.setColour (juce::Label::textColourId, col::rose); addAndMakeVisible (msg);
@@ -130,7 +153,7 @@ public:
         g.drawText ("CATEGORY", panel.getX() + 230, panel.getY() + 159, 70, 14, juce::Justification::left, false);
     }
 private:
-    PawphetProcessor& proc; std::function<void()> onSaved; juce::TextEditor name, slot; juce::ComboBox cat; juce::Label msg; juce::OwnedArray<Cell> cells; int bank_ = 1; bool confirm = false;
+    PawphetProcessor& proc; std::function<void()> onSaved; juce::TextEditor name, slot; juce::ComboBox cat; juce::Label msg; juce::OwnedArray<Cell> cells; int bank_ = kFactoryBanks; bool confirm = false;
     int nextFree (int b) const { for (int n = 1; n <= slotsIn (b); ++n) if (! proc.store.find (b, n)) return n; return slotsIn (b); }
     int slotNum() const { return juce::jlimit (1, slotsIn (bank_), slot.getText().getIntValue()); }
     void layoutButtons()

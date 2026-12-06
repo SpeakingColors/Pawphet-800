@@ -18,7 +18,7 @@ if(PAWPHET_BUILD_PLUGIN)
     FetchContent_MakeAvailable(juce)
   endif()
 
-  juce_add_binary_data(PawphetAssets SOURCES assets/skin.png assets/skin_fx.png)
+  juce_add_binary_data(PawphetAssets SOURCES assets/skin.png assets/skin_fx.png assets/skin_mod.png)
   set_target_properties(PawphetAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
   juce_add_plugin(Pawphet800

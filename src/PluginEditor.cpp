@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "ui/FxPresets.h"
+#include "ui/Pages.h"
 
 namespace pawphet
 {
@@ -8,7 +9,8 @@ using namespace ui;
 
 struct PawphetEditor::Content : juce::Component, private juce::Timer
 {
-    PawphetProcessor& proc; PawphetEditor& ed; juce::Image skin, skinFx; int page = 0, fxIdx = 0; std::vector<juce::Component*> fxComps;
+    PawphetProcessor& proc; PawphetEditor& ed; juce::Image skin, skinFx, skinMod; int page = 0; std::vector<juce::Component*> fxComps;
+    std::unique_ptr<FxPage> fxPage; std::unique_ptr<ModPage> modPage; std::vector<std::pair<Knob*, const layout::Knob*>> knobDefs;
     juce::OwnedArray<Knob> knobsC; juce::OwnedArray<LedButton> leds; juce::OwnedArray<Cell> cells;
     std::unique_ptr<ScopeScreen> scope; std::unique_ptr<FilterScreen> filt; std::unique_ptr<EnvScreen> env; std::unique_ptr<MeterPanel> meter;
     std::unique_ptr<Overlay> dialog; catui::RenderGate gate { *this };
@@ -22,10 +24,13 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     {
         skin = juce::ImageCache::getFromMemory (BinaryData::skin_png, BinaryData::skin_pngSize);
         skinFx = juce::ImageCache::getFromMemory (BinaryData::skin_fx_png, BinaryData::skin_fx_pngSize);
+        skinMod = juce::ImageCache::getFromMemory (BinaryData::skin_mod_png, BinaryData::skin_mod_pngSize);
         auto lfoMode = [this] { return (int) proc.getParamEngineValue ("lfoMode"); };
+        auto lfo2Mode = [this] { return (int) proc.getParamEngineValue ("lfo2Mode"); };
         for (const auto& d : layout::knobs)
         {
-            auto* k = new Knob (*proc.apvts.getParameter (d.id), d, lfoMode); k->setTopLeftPosition (k->getX() + px, k->getY()); knobsC.add (k); addAndMakeVisible (k); if (d.fx) fxComps.push_back (k);
+            auto* k = new Knob (*proc.apvts.getParameter (d.id), d, ! std::strcmp (d.id, "lfo2Rate") ? std::function<int()> (lfo2Mode) : std::function<int()> (lfoMode));
+            k->setTopLeftPosition (k->getX() + px, k->getY()); knobsC.add (k); addAndMakeVisible (k); knobDefs.push_back ({ k, &d }); if (d.page != 0) fxComps.push_back (k);
         }
         for (const auto& d : layout::btns)
         {
@@ -45,7 +50,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
             kb = std::make_unique<juce::MidiKeyboardComponent> (proc.keyState, juce::MidiKeyboardComponent::horizontalKeyboard);
             kb->setAvailableRange (24, 108); kb->setKeyWidth (1460.f / 49.f); kb->setBounds (px, 724, 1460, 70); addAndMakeVisible (*kb);
         }
-        buildFx (fxStart);
+        buildPages (fxStart);
         addMouseListener (this, true);
         gate.onFrame = [this] { frame(); }; gate.start (30);
     }
@@ -117,19 +122,19 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         static const char* am[] = { "UP", "DOWN", "UP\xC2\xB7" "DOWN", "RANDOM" }; static const char* ar[] = { "1/4", "1/8", "1/16", "1/32" }; static const double ag[] = { .25, .5, .62, .8, 1.0 };
         auto lab = [this] (juce::Rectangle<int> r, const juce::String& t) { cell (r, [t] { return t; }, [] { return false; }, {}, {}, 8.f, false)->offCol = col::lav; };
         auto cyc = [this] (juce::Rectangle<int> r, std::function<juce::String()> t, std::function<void()> f, const juce::String& tip) { auto* c = cell (r, std::move (t), [] { return false; }, std::move (f), tip, 9.5f, false); c->offCol = col::ice; };
-        lab ({ 30, 656, 28, 14 }, "ARP");
-        cyc ({ 58, 656, 58, 14 }, [this] { return juce::String::fromUTF8 (am[juce::jlimit (0, 3, (int) get ("arpMode"))]); }, [this] { set ("arpMode", ((int) get ("arpMode") + 1) % 4); }, "Arp mode: click to cycle up, down, up and down, random.");
-        lab ({ 118, 656, 32, 14 }, "RATE");
-        cyc ({ 150, 656, 36, 14 }, [this] { return juce::String (ar[juce::jlimit (0, 3, (int) get ("arpRate"))]); }, [this] { set ("arpRate", ((int) get ("arpRate") + 1) % 4); }, "Arp rate: click to cycle 1/4, 1/8, 1/16, 1/32.");
-        lab ({ 190, 656, 28, 14 }, "OCT");
-        cyc ({ 218, 656, 18, 14 }, [this] { return juce::String ((int) get ("arpOct")); }, [this] { set ("arpOct", (int) get ("arpOct") % 3 + 1); }, "Arp octaves: click to cycle 1 to 3.");
-        lab ({ 240, 656, 34, 14 }, "GATE");
-        cyc ({ 274, 656, 40, 14 }, [this] { return pct (get ("arpGate")); }, [this] { int i = 0; for (int k = 0; k < 5; ++k) if (std::abs (ag[k] - get ("arpGate")) < 0.01) i = k; set ("arpGate", ag[(i + 1) % 5]); }, "Arp gate length: click to cycle 25, 50, 62, 80, 100 percent.");
+        lab ({ 30, 602, 28, 14 }, "ARP");
+        cyc ({ 58, 602, 58, 14 }, [this] { return juce::String::fromUTF8 (am[juce::jlimit (0, 3, (int) get ("arpMode"))]); }, [this] { set ("arpMode", ((int) get ("arpMode") + 1) % 4); }, "Arp mode: click to cycle up, down, up and down, random.");
+        lab ({ 118, 602, 32, 14 }, "RATE");
+        cyc ({ 150, 602, 36, 14 }, [this] { return juce::String (ar[juce::jlimit (0, 3, (int) get ("arpRate"))]); }, [this] { set ("arpRate", ((int) get ("arpRate") + 1) % 4); }, "Arp rate: click to cycle 1/4, 1/8, 1/16, 1/32.");
+        lab ({ 190, 602, 28, 14 }, "OCT");
+        cyc ({ 218, 602, 18, 14 }, [this] { return juce::String ((int) get ("arpOct")); }, [this] { set ("arpOct", (int) get ("arpOct") % 3 + 1); }, "Arp octaves: click to cycle 1 to 3.");
+        lab ({ 240, 602, 34, 14 }, "GATE");
+        cyc ({ 274, 602, 40, 14 }, [this] { return pct (get ("arpGate")); }, [this] { int i = 0; for (int k = 0; k < 5; ++k) if (std::abs (ag[k] - get ("arpGate")) < 0.01) i = k; set ("arpGate", ag[(i + 1) % 5]); }, "Arp gate length: click to cycle 25, 50, 62, 80, 100 percent.");
     }
     void buildProgram()
     {
         // LED display: top half next, bottom half previous
-        auto* d = new LedDisplay ([this] { return entry.isNotEmpty() ? entry.paddedRight ('-', 3) : juce::String (proc.cur.num).paddedLeft ('0', 3); });
+        auto* d = new LedDisplay ([this] { return entry.isNotEmpty() ? entry.paddedLeft ('-', 3) : juce::String (globalNum (proc.cur.bank, proc.cur.num)).paddedLeft ('0', 3); });
         d->setBounds (px + 30, 410, 128, 58); setTip (*d, "Program. Tap the top half for the next sound, the bottom half for the previous one. Or type a number on the keypad.");
         d->onTap = [this] (bool top) { step (top ? 1 : -1); }; addAndMakeVisible (d); ledDisplay = d; cells.add (d);
         cell ({ 142, 411, 9, 11 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB2"); }, [] { return false; }, [this] { step (1); }, {}, 8.f, false); cell ({ 142, 455, 9, 11 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xBC"); }, [] { return false; }, [this] { step (-1); }, {}, 8.f, false);
@@ -138,7 +143,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         {
             const juce::String k (keys[i]);
             auto* c = cell ({ 176 + (i % 3) * 66, 404 + (i / 3) * 19, 60, 17 }, [k] { return k; }, [] { return false; }, [this, k] { keypad (k); },
-                "Keypad. Type a 3-digit program number to load it. BANK switches A to G (A is factory). REC saves the current sound to the typed number in a user bank.", 9.f);
+                "Keypad. Type a program number to load it: every bank holds 128, so 001 to 128 is bank A, 129 to 256 is bank B (213 is B085), up to 1280. In the user banks K to N the number is the slot. BANK steps through A to N. REC saves the current sound to the typed slot of a user bank.", 9.f);
             c->offCol = k.length() > 1 ? col::rose : col::lav;
         }
     }
@@ -153,22 +158,32 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     {
         if (k == "BANK")
         {
-            const int b = (proc.cur.bank + 1) % 7; auto v = proc.store.list (b); entry.clear();
-            if (v.empty()) { proc.cur.bank = b; proc.cur.name = "EMPTY"; proc.cur.cat = {}; toast ("Bank " + juce::String::charToString (bankLetters[b]) + " is empty. Save a sound with SAVE."); }
+            const int b = (proc.cur.bank + 1) % kBanks; auto v = proc.store.list (b); entry.clear();
+            if (v.empty()) { proc.cur.bank = b; proc.cur.num = 1; proc.cur.name = "EMPTY"; proc.cur.cat = {}; toast ("Bank " + juce::String::charToString (bankLetters[b]) + " is empty. Save a sound with SAVE."); }
             else proc.loadPreset (b, v.front().num);
             repaint(); return;
         }
         if (k == "REC")
         {
-            if (proc.cur.bank == 0) { toast ("Bank A is factory: press BANK for B to G"); return; }
-            const int num = entry.isNotEmpty() ? entry.getIntValue() : proc.cur.num; proc.saveUserPreset (proc.cur.bank, juce::jlimit (1, slotsIn (proc.cur.bank), num), proc.cur.name.isEmpty() ? "User " + juce::String (num) : proc.cur.name, proc.cur.cat);
+            if (! isUserBank (proc.cur.bank)) { toast ("Banks A to J are factory: press BANK until you reach K to N"); return; }
+            const int num = entry.isNotEmpty() ? entry.getIntValue() : proc.cur.num; proc.saveUserPreset (proc.cur.bank, juce::jlimit (1, kSlots, num), proc.cur.name.isEmpty() ? "User " + juce::String (num) : proc.cur.name, proc.cur.cat);
             entry.clear(); toast ("Saved"); repaint(); return;
         }
-        entry += k; if (entry.length() >= 3)
-        {
-            const int n = entry.getIntValue(); entry.clear();
-            if (n >= 1 && n <= slotsIn (proc.cur.bank)) { if (! proc.loadPreset (proc.cur.bank, n)) toast ("Slot " + juce::String (n).paddedLeft ('0', 3) + " is empty in bank " + juce::String::charToString (bankLetters[proc.cur.bank])); }
-        }
+        const int mx = proc.cur.bank < kFactoryBanks ? 4 : 3;
+        entry += k; if (entry.length() > mx) entry = entry.substring (entry.length() - mx);
+        stopTimer();
+        if (entry.length() == mx || (entry.length() == 3 && entry.getIntValue() * 10 > kFactoryBanks * kSlots)) goEntry();
+        else entryPending = juce::Time::getMillisecondCounterHiRes() + 900;
+        repaint();
+    }
+    double entryPending = 0;
+    void goEntry()
+    {
+        entryPending = 0; const int n = entry.getIntValue(); entry.clear();
+        const bool gl = proc.cur.bank < kFactoryBanks && n >= 1 && n <= kFactoryBanks * kSlots;
+        const int b = gl ? (n - 1) / kSlots : proc.cur.bank, sl = gl ? (n - 1) % kSlots + 1 : n;
+        if (sl < 1 || sl > kSlots || ! proc.loadPreset (b, sl)) toast ("Program " + juce::String (n).paddedLeft ('0', 3) + " (" + juce::String::charToString (bankLetters[b]) + juce::String (sl).paddedLeft ('0', 3) + ") is empty");
+        else toast ("Loaded " + juce::String (n).paddedLeft ('0', 3) + "  " + proc.cur.name);
         repaint();
     }
     void buildPoly()
@@ -186,59 +201,47 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     {
         // preset bar
         cell ({ 556, 20, 24, 38 }, [] { return juce::String::fromUTF8 ("\xE2\x97\x80"); }, [] { return false; }, [this] { step (-1); }, "Previous sound", 12.f, false);
-        auto* bar = new PresetBar (proc); bar->setBounds (px + 582, 20, 372, 38); bar->onClick = [this] { openBrowser(); }; setTip (*bar, "Click to browse and search all sounds: banks, recent, categories."); addAndMakeVisible (bar); cells.add (bar);
+        auto* bar = new PresetBar (proc); bar->setBounds (px + 582, 20, 372, 38); bar->onClick = [this] { openBrowser(); }; setTip (*bar, "Click to browse and search all sounds: favorites, banks, recent, categories. Click the star to add this sound to the favorites."); addAndMakeVisible (bar); cells.add (bar);
         cell ({ 956, 20, 24, 38 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB6"); }, [] { return false; }, [this] { step (1); }, "Next sound", 12.f, false);
         cell ({ 990, 24, 62, 30 }, [] { return juce::String ("ECO 2x"); }, [this] { return (int) get ("os") == 2; }, [this] { set ("os", 2); toast ("ECO 2x: lighter on the CPU"); }, "ECO 2x oversampling. Lighter on the CPU.", 10.f)->onCol = col::teal;
         cell ({ 1056, 24, 62, 30 }, [] { return juce::String ("HQ 4x"); }, [this] { return (int) get ("os") == 4; }, [this] { set ("os", 4); toast ("HQ 4x: cleanest sound"); }, "HQ 4x oversampling. Cleanest top end, a bit more CPU.", 10.f)->onCol = col::teal;
         cell ({ 1132, 24, 34, 30 }, [] { return juce::String::fromUTF8 ("\xE2\x9A\x99"); }, [] { return false; }, [this] { openDialog (new SettingsDialog (proc, [this] { repaint(); })); }, "Settings, about and support.", 14.f);
-        cell ({ 1174, 24, 62, 30 }, [] { return juce::String ("SAVE"); }, [] { return false; }, [this] { openDialog (new SaveDialog (proc, [this] { repaint(); })); }, "Save this sound into a user bank (B to G).", 10.f)->offCol = col::pink;
-    }
-    void applyFx (int i)
-    {
-        fxIdx = (i + fxpresets::count) % fxpresets::count; const auto& pr = fxpresets::list[fxIdx];
-        int n; const auto* t = paramTable (n);
-        for (const char* key : fxpresets::keys)
-        {
-            double v = 0; for (int k = 0; k < n; ++k) if (! std::strcmp (t[k].id, key)) v = t[k].def;
-            for (int j = 0; j < pr.n; ++j) if (! std::strcmp (pr.kv[j].id, key)) v = pr.kv[j].v;
-            set (key, v);
-        }
-        repaint();
+        cell ({ 1174, 24, 62, 30 }, [] { return juce::String ("SAVE"); }, [] { return false; }, [this] { openDialog (new SaveDialog (proc, [this] { repaint(); })); }, "Save this sound into a user bank (K to N).", 10.f)->offCol = col::pink;
     }
     void setPage (int p)
     {
-        page = p;
+        page = p; if (fxPage) fxPage->hideWindow();
+        const bool lex = proc.getParamEngineValue ("lexMix") > 0.02;
         for (auto* c : getChildren())
         {
-            if (std::find (fxComps.begin(), fxComps.end(), c) != fxComps.end()) { c->setVisible (p == 1); continue; }
+            if (c == fxPage.get()) { c->setVisible (p == 1); continue; }
+            if (c == modPage.get()) { c->setVisible (p == 2); continue; }
+            bool isKnob = false;
+            for (auto& kd : knobDefs) if (kd.first == c)
+            {
+                isKnob = true; const auto r = c->getBounds().translated (-px, 0); const bool outside = r.getCentreX() > 1366;   // OUT section knobs show on every page
+                c->setVisible ((kd.second->page == p || (kd.second->page == 0 && outside)) && (std::strcmp (kd.second->grp, "lex") || lex)); break;
+            }
+            if (isKnob || c->getProperties().contains ("always")) continue;
             const auto r = c->getBounds().translated (-px, 0);
             if (r.getCentreX() > 14 && r.getCentreX() < 1366 && r.getCentreY() > 100 && r.getCentreY() < 690) c->setVisible (p == 0);
         }
-        repaint();
+        lexShown = lex; repaint();
     }
-    void buildFx (size_t)
+    bool lexShown = false;
+    void buildPages (size_t)
     {
-        auto fxCell = [this] (juce::Rectangle<int> r, std::function<juce::String()> t, std::function<bool()> on, std::function<void()> click, const juce::String& tip, float fh, bool plate)
-        { auto* c = cell (r, std::move (t), std::move (on), std::move (click), tip, fh, plate); fxComps.push_back (c); return c; };
-        auto* tS = cell ({ 880, 70, 70, 20 }, [] { return juce::String ("SOUND"); }, [this] { return page == 0; }, [this] { setPage (0); }, "Sound page: oscillators, filter, envelopes, voices.", 8.f);
-        auto* tF = cell ({ 956, 70, 70, 20 }, [] { return juce::String ("FX"); }, [this] { return page == 1; }, [this] { setPage (1); }, "FX page: drive, chorus, delay, reverb, OTT and the limiter.", 8.f);
-        tS->onCol = col::orange; tF->onCol = col::pink;
-        auto nm = fxCell ({ 300, 112, 330, 28 }, [this] { const auto& p = fxpresets::list[fxIdx]; return juce::String (p.name) + "  " + p.cat + "  " + juce::String (fxIdx + 1) + "/" + juce::String (fxpresets::count); }, [] { return false; }, {}, "FX preset. Sets only the effects, not the sound. Saved with the sound when you press SAVE.", 11.f, false);
-        nm->offCol = col::ice;
-        fxCell ({ 252, 112, 44, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x97\x80"); }, [] { return false; }, [this] { applyFx (fxIdx - 1); }, "Previous FX preset.", 12.f, false);
-        fxCell ({ 634, 112, 44, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB6"); }, [] { return false; }, [this] { applyFx (fxIdx + 1); }, "Next FX preset.", 12.f, false);
-        static const char* dv[] = { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2" };
-        for (int i = 0; i < 6; ++i)
-        { auto* c = fxCell ({ 398 + i * 42, 372, 38, 26 }, [i] { return juce::String (dv[i]); }, [this, i] { return (int) std::round (get ("dlyDiv")) == i; }, [this, i] { set ("dlyDiv", i); }, "Delay time in note lengths of the host tempo. Ping-pong echoes.", 8.f, true); c->onCol = col::orange; }
-        fxCell ({ 880, 366, 110, 20 }, [this] { return juce::String (0.4 + 7 * std::pow (get ("revSize"), 1.7), 1) + " s"; }, [] { return false; }, {}, {}, 12.f, false)->offCol = col::ice;
-        static const char* cn[] = { "DRIVE", "CHORUS", "DELAY", "REVERB", "OTT", "LIMITER" }; static const char* ci[] = { "drive", "choMix", "dlyMix", "revMix", "ottAmt", nullptr };
-        static const juce::uint32 cc[] = { 0xffFF7BB1, 0xff2DE0C0, 0xffFFA600, 0xffFF1383, 0xffFFD400, 0xff2DE0C0 };
-        for (int i = 0; i < 6; ++i)
+        auto* tS = cell ({ 804, 70, 70, 20 }, [] { return juce::String ("SOUND"); }, [this] { return page == 0; }, [this] { setPage (0); }, "Sound page: oscillators, filter, envelopes, voices.", 8.f);
+        auto* tM = cell ({ 880, 70, 70, 20 }, [] { return juce::String ("MOD"); }, [this] { return page == 2; }, [this] { setPage (2); }, "Mod page: LFO 2, mod envelope, pitch and mod wheels, aftertouch and the 8-slot mod matrix.", 8.f);
+        auto* tF = cell ({ 956, 70, 70, 20 }, [] { return juce::String ("FX"); }, [this] { return page == 1; }, [this] { setPage (1); }, "FX page: drive, EQ, opto, chorus, delay, reverb, OTT, multiband compressor and the limiter.", 8.f);
+        tS->onCol = col::orange; tM->onCol = col::lav; tF->onCol = col::pink;
+        auto mkCtx = [this]
         {
-            const char* id = ci[i];
-            auto* c = fxCell ({ 74 + i * 205, 612, 140, 44 }, [i] { return juce::String (cn[i]); }, [this, id] { return id == nullptr || get (id) > 0.001; }, {}, "Signal chain. Lit stages are active.", 10.f, true); c->onCol = juce::Colour (cc[i]);
-            if (i < 5) fxCell ({ 218 + i * 205, 612, 56, 44 }, [] { return juce::String::fromUTF8 ("\xE2\x86\x92"); }, [] { return false; }, {}, {}, 14.f, false);
-        }
+            return PageCtx { proc, [this] (const char* id) { return proc.getParamEngineValue (id); }, [this] (const char* id, double v) { set (id, v); },
+                             [this] (const juce::String& t) { toast (t); }, [] (juce::Component& c, const juce::String& t) { setTip (c, t); } };
+        };
+        fxPage = std::make_unique<FxPage> (mkCtx()); fxPage->setBounds (px, 0, 1460, 720); addChildComponent (*fxPage);
+        modPage = std::make_unique<ModPage> (mkCtx()); modPage->setBounds (px, 0, 1460, 720); addChildComponent (*modPage);
         setPage (0);
     }
     void openBrowser() { openDialog (new BrowserDialog (proc, [this] { repaint(); })); }
@@ -258,7 +261,11 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         scope->repaint(); filt->repaint(); env->repaint(); meter->tick (1.0 / 30.0);
         if (toastUntil > 0 && juce::Time::getMillisecondCounterHiRes() > toastUntil) { toastUntil = 0; repaint (px + 396, 8, 700, 20); }
         for (auto* k : knobsC) k->repaint();
+        if (page == 1) { fxPage->poll(); if ((proc.getParamEngineValue ("lexMix") > 0.02) != lexShown) setPage (1); }
+        if (page == 2) modPage->poll();
+        if (entryPending > 0 && juce::Time::getMillisecondCounterHiRes() > entryPending) goEntry();
     }
+    bool keyPressed (const juce::KeyPress& k) override { return page == 1 && fxPage->keyPressed (k); }
 
     // ---------- tooltips ----------
     void mouseMove (const juce::MouseEvent& e) override
@@ -283,7 +290,7 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     // ---------- painting ----------
     void paint (juce::Graphics& g) override
     {
-        { const auto& im = page == 1 ? skinFx : skin; g.drawImage (im, 0, 0, 1600, 720, 0, 0, im.getWidth(), im.getHeight()); }
+        { const auto& im = page == 1 ? skinFx : page == 2 ? skinMod : skin; g.drawImage (im, 0, 0, 1600, 720, 0, 0, im.getWidth(), im.getHeight()); }
         if (standalone) { g.setColour (juce::Colour (0xff0b0a0e)); g.fillRect (px, 720, 1460, 80); }
         if (toastUntil > 0) { g.setColour (col::ice); g.setFont (bold (10.f)); g.drawText (toastText, px + 396, 8, 700, 14, juce::Justification::left, false); }
     }
@@ -331,13 +338,22 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     };
     struct PresetBar : Cell
     {
-        PawphetProcessor& p; explicit PresetBar (PawphetProcessor& pr) : p (pr) { text = [this] { return p.cur.name + p.cur.cat + juce::String (p.cur.num) + juce::String (p.cur.bank); }; isOn = [] { return false; }; }
+        PawphetProcessor& p; explicit PresetBar (PawphetProcessor& pr) : p (pr) { text = [this] { return p.cur.name + p.cur.cat + juce::String (p.cur.num) + juce::String (p.cur.bank) + (p.store.isFav (p.cur.bank, p.cur.num) ? "*" : ""); }; isOn = [] { return false; }; }
         void paint (juce::Graphics& g) override
         {
             auto r = getLocalBounds().toFloat(); g.setColour (juce::Colour (0xff0b0a0e)); g.fillRoundedRectangle (r, 6); g.setColour (juce::Colour (0xff2b2830)); g.drawRoundedRectangle (r.reduced (.5f), 6, 1.f);
-            g.setColour (col::lav); g.setFont (bold (10.f)); g.drawText ("BANK " + juce::String::charToString (bankLetters[p.cur.bank]) + "  " + juce::String (p.cur.num).paddedLeft ('0', 3), 12, 0, 120, getHeight(), juce::Justification::left, false);
-            g.setColour (col::ice); g.setFont (bold (14.f)); g.drawText (p.cur.name.toUpperCase(), 130, 0, 170, getHeight(), juce::Justification::left, false);
-            g.setColour (col::teal); g.setFont (bold (9.f)); g.drawText (p.cur.cat, 300, 0, 66, getHeight(), juce::Justification::right, false);
+            g.setColour (col::lav); g.setFont (bold (10.f)); g.drawText ("BANK " + juce::String::charToString (bankLetters[p.cur.bank]), 12, 0, 60, getHeight(), juce::Justification::left, false);
+            g.setColour (col::pink); g.setFont (bold (12.f)); g.drawText (juce::String (globalNum (p.cur.bank, p.cur.num)).paddedLeft ('0', 3), 66, 0, 44, getHeight(), juce::Justification::left, false);
+            g.setColour (col::ice); g.setFont (bold (14.f)); g.drawText (p.cur.name.toUpperCase(), 112, 0, 170, getHeight(), juce::Justification::left, false);
+            g.setColour (col::teal); g.setFont (bold (9.f)); g.drawText (p.cur.cat, 270, 0, 66, getHeight(), juce::Justification::right, false);
+            const bool fav = p.store.isFav (p.cur.bank, p.cur.num) && p.cur.name != "EMPTY";
+            g.setColour (fav ? col::yellow : juce::Colour (0xffB3ACCF)); g.setFont (juce::FontOptions (15.f)); g.drawText (juce::String::fromUTF8 (fav ? "\xE2\x98\x85" : "\xE2\x98\x86"), getWidth() - 32, 0, 26, getHeight(), juce::Justification::centred, false);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! contains (e.getPosition())) return;
+            if (e.x > getWidth() - 34) { if (p.cur.name != "EMPTY") p.store.toggleFav (p.cur.bank, p.cur.num); repaint(); return; }
+            if (onClick) onClick();
         }
     };
 };
@@ -355,6 +371,8 @@ PawphetEditor::PawphetEditor (PawphetProcessor& p) : AudioProcessorEditor (&p), 
     setSize (w, (int) std::round (w * designH / 1600.0));
 }
 PawphetEditor::~PawphetEditor() { setLookAndFeel (nullptr); }
+void PawphetEditor::showPage (int p) { content->setPage (p); content->frame(); }
+juce::Image PawphetEditor::snapshot() { return content->createComponentSnapshot ({ 0, 0, 1600, designH }, true, 1.0f); }
 
 void PawphetEditor::resized()
 {

@@ -56,12 +56,16 @@ public:
     std::atomic<bool> chordRequest { false }, recordSteps { false };
     std::atomic<int> chordCaptured { 0 }, stepsRecorded { 0 };
     std::atomic<double> hostBpm { 120.0 };
+    // performance controls (MIDI or the MOD page wheels); not stored in sounds
+    std::atomic<float> perfMw { 0 }, perfAt { 0 }, perfBend { 0 };
+    // meters for the FX page
+    std::atomic<float> fxOpGR { 0 }, fxLimGR { 0 }, fxDmGR[4] {}, fxEqDyn[8] {};
     std::atomic<int> editorW { 1200 };
     bool showTips = true, showEyes = true;   // saved with the plugin, not with sounds
 
 private:
     pawphet::Engine engine;
-    std::vector<std::atomic<float>*> raw; std::vector<double> last; std::vector<int> idx;
+    std::vector<std::atomic<float>*> raw; std::vector<double> last; std::vector<int> idx; float lastMw = -1, lastAt = -1, lastBend = -9;
     std::vector<int> recSteps; bool prevRec = false;
     juce::AudioBuffer<float> mono;
     double sr = 44100;

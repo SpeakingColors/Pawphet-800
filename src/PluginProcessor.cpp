@@ -23,7 +23,7 @@ bool PawphetProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void PawphetProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    sr = sampleRate; this->sampleRate = sampleRate; engine.reset (sampleRate); setLatencySamples (engine.latencySamples()); std::fill (last.begin(), last.end(), std::nan (""));
+    sr = sampleRate; this->sampleRate = sampleRate; engine.reset (sampleRate); setLatencySamples (engine.latencySamples()); std::fill (last.begin(), last.end(), std::nan ("")); lastMw = lastAt = -1; lastBend = -9;
     mono.setSize (2, std::max (samplesPerBlock, 512));
     keyState.reset();
 }
@@ -64,7 +64,14 @@ void PawphetProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         if (msg.isNoteOn()) { engine.keyOn (msg.getNoteNumber(), msg.getFloatVelocity()); if (rec && recSteps.size() < 64) recSteps.push_back (msg.getNoteNumber()); }
         else if (msg.isNoteOff()) engine.keyOff (msg.getNoteNumber());
         else if (msg.isAllNotesOff() || msg.isAllSoundOff()) engine.panic();
+        else if (msg.isController() && msg.getControllerNumber() == 1) perfMw = msg.getControllerValue() / 127.f;
+        else if (msg.isChannelPressure()) perfAt = msg.getChannelPressureValue() / 127.f;
+        else if (msg.isAftertouch()) perfAt = msg.getAfterTouchValue() / 127.f;
+        else if (msg.isPitchWheel()) perfBend = juce::jmax (-1.f, (msg.getPitchWheelValue() - 8192) / 8192.f);
     }
+    if (perfMw.load() != lastMw) { lastMw = perfMw; engine.set ("mw", lastMw); }
+    if (perfAt.load() != lastAt) { lastAt = perfAt; engine.set ("at", lastAt); }
+    if (perfBend.load() != lastBend) { lastBend = perfBend; engine.set ("bend", lastBend); }
 
     buffer.clear();
     float* L = buffer.getWritePointer (0);
@@ -87,6 +94,9 @@ void PawphetProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     if (engine.clipL != 0) { meterClipL = true; engine.clipL = 0; }
     if (engine.clipR != 0) { meterClipR = true; engine.clipR = 0; }
     activeVoices = engine.activeVoices(); scopeHz = (float) engine.scopeHz();
+    fxOpGR = (float) engine.fx.opGR; fxLimGR = (float) engine.fx.limGR;
+    for (int b = 0; b < 4; ++b) fxDmGR[b] = (float) engine.fx.dmGR[b];
+    for (int b = 0; b < 8; ++b) fxEqDyn[b] = (float) engine.fx.eqDyn[b];
 }
 
 juce::AudioProcessorEditor* PawphetProcessor::createEditor() { return new PawphetEditor (*this); }
@@ -133,7 +143,7 @@ void PawphetProcessor::saveUserPreset (int bank, int num, const juce::String& na
 void PawphetProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
-    state.setProperty ("stateVersion", 1, nullptr);
+    state.setProperty ("stateVersion", 2, nullptr);
     state.setProperty ("pbank", cur.bank, nullptr); state.setProperty ("pnum", cur.num, nullptr);
     state.setProperty ("pname", cur.name, nullptr); state.setProperty ("pcat", cur.cat, nullptr);
     state.setProperty ("ew", editorW.load(), nullptr); state.setProperty ("tips", showTips, nullptr); state.setProperty ("eyes", showEyes, nullptr);
@@ -145,8 +155,14 @@ void PawphetProcessor::setStateInformation (const void* data, int size)
     auto xml = getXmlFromBinary (data, size);
     if (! xml || ! xml->hasTagName (apvts.state.getType())) return;
     auto vt = juce::ValueTree::fromXml (*xml);
+    const int ver = (int) vt.getProperty ("stateVersion", 1);
     apvts.replaceState (vt);
-    cur.bank = juce::jlimit (0, 6, (int) vt.getProperty ("pbank", 0)); cur.num = (int) vt.getProperty ("pnum", 1);
+    if (ver < 2)
+    {
+        // v0.1.x: revSize, revDamp and revPre were 0..1 knobs of the old reverb; they now hold seconds-like size, Hz and ms
+        for (auto* id : { "revSize", "revDamp", "revPre" }) setParamEngineValue (id, initValue (id, 0));
+    }
+    cur.bank = juce::jlimit (0, kBanks - 1, (int) vt.getProperty ("pbank", 0)); if (ver < 2 && cur.bank > 0) cur.bank = cur.bank <= 4 ? kFactoryBanks + cur.bank - 1 : 0; cur.num = (int) vt.getProperty ("pnum", 1);
     cur.name = vt.getProperty ("pname", "").toString(); cur.cat = vt.getProperty ("pcat", "").toString();
     if (cur.name.isEmpty()) if (auto* e = store.find (cur.bank, cur.num)) { cur.name = e->name; cur.cat = e->cat; }
     editorW = juce::jlimit (640, 3200, (int) vt.getProperty ("ew", 1200));

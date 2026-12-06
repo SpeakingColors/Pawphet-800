@@ -4,6 +4,8 @@
 #include "pawphet/Params.h"
 #include "PresetsGen.h"
 #include "ui/Layout.h"
+#include <map>
+#include <string>
 
 namespace pawphet
 {
@@ -33,16 +35,45 @@ inline double fromEngine (const char* id, double v)
     return v;
 }
 
+// readable automation name for the parameters whose knob label is short ("MIX" exists in several modules)
+inline juce::String niceName (const char* id, const char* label)
+{
+    const juce::String s (id), l (label);
+    auto pre = [&] (const char* p, const char* name) { return s.startsWith (p) ? juce::String (name) + " " + l : juce::String(); };
+    if (s.length() >= 3 && s[0] == 'e' && juce::CharacterFunctions::isDigit (s[1]))
+    {
+        static const std::map<juce::String, juce::String> n { { "on", "On" }, { "ty", "Type" }, { "f", "Freq" }, { "g", "Gain" }, { "q", "Q" }, { "dy", "Dynamic" }, { "th", "Threshold" }, { "dg", "Dyn Gain" }, { "sa", "Sat Type" }, { "am", "Sat Amount" } };
+        auto it = n.find (s.substring (2)); return "EQ " + s.substring (1, 2) + " " + (it != n.end() ? it->second : s.substring (2));
+    }
+    if (s.length() == 3 && s[0] == 'm' && juce::CharacterFunctions::isDigit (s[1])) return "Mod " + s.substring (1, 2) + (s[2] == 's' ? " Source" : s[2] == 'd' ? " Destination" : " Amount");
+    for (auto r : { pre ("drive", "Drive"), pre ("trans", "Drive"), pre ("fuzz", "Drive"), pre ("drvMix", "Drive"), pre ("cho", "Chorus"), pre ("dly", "Delay"), pre ("rev", "Reverb"),
+                    pre ("lex", "Lexicat"), pre ("op", "Opto"), pre ("ott", "OTT"), pre ("dm", "Multiband"), pre ("me", "Mod Env"), pre ("lfo2", "LFO 2") })
+        if (r.isNotEmpty()) return r;
+    return l.isNotEmpty() ? l : s;
+}
+
 inline Spec specFor (const ParamInfo& pi)
 {
     using namespace layout;
     const char* id = pi.id; const double d = initValue (id, pi.def);
-    for (const auto& k : knobs) if (! std::strcmp (k.id, id)) return { id, k.label, k.isInt ? Kind::Int : Kind::Float, k.mn, k.mx, d };
+    static std::map<std::string, std::string> names;   // keeps the generated names alive
+    for (const auto& k : knobs) if (! std::strcmp (k.id, id)) { auto& n = names[id]; n = niceName (id, k.label).toStdString(); return { id, n.c_str(), k.isInt ? Kind::Int : Kind::Float, k.mn, k.mx, d }; }
     struct B { const char* id; const char* name; };
     static const B bools[] = { {"pmDestA","Poly Mod to Osc A"}, {"pmDestF","Poly Mod to Filter"}, {"lfoFreq","LFO to Pitch"}, {"lfoPW","LFO to Pulse Width"}, {"lfoFilt","LFO to Filter"},
         {"aSaw","Osc A Saw"}, {"aTri","Osc A Triangle"}, {"aPulse","Osc A Pulse"}, {"sync","Hard Sync"}, {"bSaw","Osc B Saw"}, {"bTri","Osc B Triangle"}, {"bPulse","Osc B Pulse"},
-        {"bKbd","Osc B Keyboard"}, {"arp","Arpeggiator"}, {"seq","Sequencer"}, {"hold","Hold"}, {"layerOct","Octave Layer"}, {"layerSub","Sub Layer"} };
+        {"bKbd","Osc B Keyboard"}, {"arp","Arpeggiator"}, {"seq","Sequencer"}, {"hold","Hold"}, {"layerOct","Octave Layer"}, {"layerSub","Sub Layer"},
+        {"pmDestM","FM Follows Filter Env"}, {"pmExp","Expo FM"}, {"lfoFM","LFO to FM"} };
     for (const auto& b : bools) if (! std::strcmp (b.id, id)) return { id, b.name, Kind::Bool, 0, 1, d };
+    if (! std::strcmp (id, "lfo2Shape")) return { id, "LFO 2 Shape", Kind::Int, 0, 5, d };
+    if (! std::strcmp (id, "lfo2Mode"))  return { id, "LFO 2 Mode", Kind::Int, 0, 2, d };
+    { const juce::String s (id); if (s.length() == 3 && s[0] == 'm' && juce::CharacterFunctions::isDigit (s[1]) && (s[2] == 's' || s[2] == 'd'))
+        { auto& n = names[id]; n = niceName (id, "").toStdString(); return { id, n.c_str(), Kind::Int, 0, s[2] == 's' ? 10.0 : 16.0, d }; } }
+    for (const auto& p : paramDefs) if (! std::strcmp (p.id, id))
+    {
+        auto& n = names[id]; n = niceName (id, "").toStdString();
+        const bool isBool = p.isInt && p.mn == 0 && p.mx == 1;
+        return { id, n.c_str(), isBool ? Kind::Bool : p.isInt ? Kind::Int : Kind::Float, p.mn, p.mx, d };
+    }
     if (! std::strcmp (id, "dlyDiv"))   return { id, "Delay Time", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "vmode"))    return { id, "Voice Mode", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "lfoShape")) return { id, "LFO Shape", Kind::Int, 0, 5, d };
@@ -53,13 +84,14 @@ inline Spec specFor (const ParamInfo& pi)
     if (! std::strcmp (id, "arpGate"))  return { id, "Arp Gate", Kind::Float, 0.25, 1.0, d };
     if (! std::strcmp (id, "tune"))     return { id, "Master Tune", Kind::Int, -100, 100, 0 };
     if (! std::strcmp (id, "velSens"))  return { id, "Velocity Sensitivity", Kind::Float, 0, 1, 0.55 };
-    if (! std::strcmp (id, "trim"))     return { id, "Preset Trim", Kind::Float, -24, 24, 0 };
+    if (! std::strcmp (id, "trim"))     return { id, "Preset Trim", Kind::Float, -24, 30, 0 };
     if (! std::strcmp (id, "poly"))     return { id, "Polyphony", Kind::Choice, 0, 5, 2 };
     if (! std::strcmp (id, "os"))       return { id, "Quality", Kind::Choice, 0, 1, 1 };
     return { id, id, Kind::Float, 0, 1, d };
 }
 
-inline bool isPluginParam (const char* id) { return std::strcmp (id, "bpm") != 0; }   // tempo comes from the host
+inline bool isPluginParam (const char* id)   // tempo comes from the host; wheels and aftertouch come from MIDI (performance, not part of a sound)
+{ return std::strcmp (id, "bpm") && std::strcmp (id, "mw") && std::strcmp (id, "at") && std::strcmp (id, "bend"); }
 
 inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
