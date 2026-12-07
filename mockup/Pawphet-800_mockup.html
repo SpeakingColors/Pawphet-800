@@ -77,6 +77,7 @@ input[type=range]{accent-color:#FF1383;width:180px}
 #kb .w{position:absolute;top:0;height:110px;border-radius:0 0 6px 6px;background:linear-gradient(#efeaf4,#cfc8d8);border:1px solid #0a080c}
 #kb .bk{position:absolute;top:0;height:66px;border-radius:0 0 4px 4px;background:linear-gradient(#2b2830,#0d0b10);border:1px solid #000;z-index:2}
 #kb .w.on{background:linear-gradient(#FF7BB1,#FF1383)}#kb .bk.on{background:linear-gradient(#A43DFF,#4F009A)}
+.pagelayer>*{pointer-events:auto}
 </style></head><body>
 <div id="wrap"><div id="synth">
  <div class="cheek" id="cl"></div><div class="cheek" id="cr"></div>
@@ -2910,7 +2911,8 @@ const FXPS=[['Clean','CLEAN',{}],
  ['Cathedral Pad','PADS',{eq:'Pad Wide Air',opto:'Pad Level',chorus:'Lush Slow',reverb:'Octave Up Cathedral'}],['Shimmer Dream','PADS',{eq:'Pad Wide Air',delay:'Octave Echo',reverb:'Lexicat Shimmer'}],['Pluck Space','PLUCK',{eq:'Lead Presence',delay:'Dotted Echo',reverb:'Trance 90s Pro'}],
  ['Bass Tight','BASS',{drive:'Bass Grit',eq:'Bass Tight',opto:'Bass Smooth',dm:'Highs Tamer'}],['Sub Bass Weight','BASS',{drive:'Warm Glue',eq:'Bass Sub Boost',opto:'Bass Smooth'}],['Warm Tape','WARM',{drive:'Warm Glue',eq:'Warm Lead (tube)',chorus:'Subtle',delay:'Tape Echo',reverb:'Velvet Wash'}],
  ['Mix Ready Lead','MASTER',{eq:'Lead Clean',opto:'Thick Saw',reverb:'Trance 90s Pro',ott:'Light',dm:'Trance Master 2'}],['Big Room Short','HARD',{eq:'Lead Presence',reverb:'Big Room Short',dm:'Loud Lead'}]];
-const fxPage=document.createElement('div');fxPage.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:5';
+const fxPage=document.createElement('div');fxPage.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:5;pointer-events:none';
+fxPage.className='pagelayer';
 const nBefore=P.children.length;const dynEls=[];const dyn=e=>{dynEls.push(e);return e;};
 el('div','position:absolute;left:14px;top:100px;width:1352px;height:590px;background:#0b090e;border-radius:10px');
 sec(14,104,1352,46,'',C.pink);
@@ -3189,7 +3191,8 @@ let liveT=null;function liveLoop(){drawAll();liveT=requestAnimationFrame(liveLoo
 drawFxName();
 while(P.children.length>nBefore)fxPage.appendChild(P.children[nBefore]);P.appendChild(fxPage);
 // ================= MOD PAGE: LFO 2, mod envelope, wheels, 8-slot matrix =================
-const modPage=document.createElement('div');modPage.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:5';
+const modPage=document.createElement('div');modPage.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:5;pointer-events:none';
+modPage.className='pagelayer';
 const nBm=P.children.length;
 el('div','position:absolute;left:14px;top:100px;width:1352px;height:590px;background:#0b090e;border-radius:10px');
 const SRCN=['OFF','LFO 1','LFO 2','FILT ENV','AMP ENV','MOD ENV','VELOCITY','MOD WHEEL','KEY','AFTERTOUCH','RANDOM'];
