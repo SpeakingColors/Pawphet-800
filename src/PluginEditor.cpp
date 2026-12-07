@@ -149,10 +149,17 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
     }
     void step (int dir)
     {
-        auto v = proc.store.list (proc.cur.bank); if (v.empty()) return; int i = 0;
-        for (size_t k = 0; k < v.size(); ++k) if (v[k].num <= proc.cur.num) i = (int) k;
-        if (v[(size_t) i].num != proc.cur.num && dir > 0) i = (i + 0) % (int) v.size(); else i = (i + dir + (int) v.size()) % (int) v.size();
-        proc.loadPreset (proc.cur.bank, v[(size_t) i].num); entry.clear(); repaint();
+        // ALL SOUNDS (default): step through every bank in order, A001 ... A128, B001 ...; one bank only when a bank was picked in the browser
+        std::vector<std::pair<int, int>> v;
+        for (int b = 0; b < kBanks; ++b)
+            if (BrowserDialog::lastAll || b == proc.cur.bank)
+                for (auto& e : proc.store.list (b)) v.push_back ({ b, e.num });
+        if (v.empty()) return;
+        std::sort (v.begin(), v.end());
+        int i = -1; for (size_t k = 0; k < v.size(); ++k) if (v[k].first == proc.cur.bank && v[k].second == proc.cur.num) i = (int) k;
+        if (i < 0) { const auto key = std::make_pair (proc.cur.bank, proc.cur.num); auto it = std::lower_bound (v.begin(), v.end(), key); i = (int) (it - v.begin()) - (dir > 0 ? 1 : 0); }
+        i = ((i + dir) % (int) v.size() + (int) v.size()) % (int) v.size();
+        proc.loadPreset (v[(size_t) i].first, v[(size_t) i].second); entry.clear(); repaint();
     }
     void keypad (const juce::String& k)
     {

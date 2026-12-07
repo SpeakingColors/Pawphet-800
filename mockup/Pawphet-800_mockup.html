@@ -2745,7 +2745,8 @@ function loadSlot(b,num,fromFav){const pr=BANKS[b].find(x=>x.num===num);if(!pr)r
 function drawFavStar(){const e=document.getElementById('pFav'),on=isFav(cur.bank,cur.num)&&cur.name;if(!e)return;e.textContent=on?'★':'☆';e.style.color=on?'#FFD100':'#B3ACCF';e.style.textShadow=on?'0 0 8px #FFD100':'none';}
 function updatePB(){drawFavStar();document.getElementById('pBank').textContent='BANK '+BL[cur.bank];document.getElementById('pNum').textContent=pad3(gnum(cur.bank,cur.num));document.getElementById('pName').textContent=cur.name.toUpperCase();document.getElementById('pCat').textContent=cur.genre||cur.cat;selDemo(cur.demo,true);}
 function step(d){if(favNav&&favList().length){const l=favList();let i=l.findIndex(x=>x.b===cur.bank&&x.num===cur.num);i=i<0?(d>0?0:l.length-1):(i+d+l.length)%l.length;loadSlot(l[i].b,l[i].num,true);return;}
- const list=BANKS[cur.bank].slice().sort((a,b)=>a.num-b.num);if(!list.length)return;let i=list.findIndex(x=>x.num===cur.num);i=(i+d+list.length)%list.length;loadSlot(cur.bank,list[i].num);}
+ const list=bAll?BANKS.flatMap((B,bi)=>B.slice().sort((a,b)=>a.num-b.num).map(p=>({b:bi,num:p.num}))):BANKS[cur.bank].slice().sort((a,b)=>a.num-b.num).map(p=>({b:cur.bank,num:p.num}));if(!list.length)return;
+ let i=list.findIndex(x=>x.b===cur.bank&&x.num===cur.num);i=i<0?(d>0?0:list.length-1):(i+d+list.length)%list.length;loadSlot(list[i].b,list[i].num);}
 document.getElementById('pFav').addEventListener('click',()=>{if(cur.name)toggleFav(cur.bank,cur.num);else toast('Load or save a sound first');});tip(document.getElementById('pFav'),'<b>Favorite.</b> Star the sound you are on. Open the browser and pick FAVORITES to see them all; the arrows then step through your favorites.');
 document.getElementById('pPrev').addEventListener('click',()=>step(-1));document.getElementById('pNext').addEventListener('click',()=>step(1));
 document.getElementById('pBank').addEventListener('click',()=>openBrowser());document.getElementById('pNum').addEventListener('click',()=>openBrowser());document.getElementById('pNum').style.cursor='pointer';document.getElementById('pName').addEventListener('click',()=>openBrowser());
@@ -2763,7 +2764,7 @@ OV.addEventListener('pointerdown',e=>{if(e.target===OV)closeOV();});
 function confirmDlg(q,yes){const d=openOV(`<h4>PLEASE CONFIRM</h4><div style="font-size:14px;margin:6px 0 14px">${q.replace(/</g,'&lt;')}</div><span class="btn" id="cy">YES</span><span class="btn alt" id="cn">NO</span>`,560,220,360);
  d.querySelector('#cy').addEventListener('click',()=>{closeOV();yes();});d.querySelector('#cn').addEventListener('click',closeOV);}
 let bFilter={bank:0,cat:'ALL',genre:'ALL',q:''};
-let bAll=false;
+let bAll=true;
 function openBrowser(){bFilter.bank=favNav?'fav':bAll?'all':cur.bank;const d=openOV(`<h4>PRESETS</h4>
  <div style="display:flex;gap:14px"><div style="width:170px">
   <div style="font-size:10px;font-weight:900;letter-spacing:.2em;color:#FFA600;margin:2px 0 6px">BANK</div><div id="bb"></div>

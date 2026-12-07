@@ -50,7 +50,7 @@ class BrowserDialog : public Overlay, private juce::ListBoxModel
 {
 public:
     static constexpr int FAV = -1, ALL = -2, RECENT = kBanks;
-    static inline bool lastAll = false;   // reopen on ALL SOUNDS if that was the last choice
+    static inline bool lastAll = true;    // ALL SOUNDS is the default (user 2026-12-06)   // reopen on ALL SOUNDS if that was the last choice
     BrowserDialog (PawphetProcessor& p, std::function<void()> changed) : Overlay (1160, 600, "PRESETS"), proc (p), onLoaded (std::move (changed))
     {
         const int x = panel.getX() + 18, y = panel.getY() + 40;
