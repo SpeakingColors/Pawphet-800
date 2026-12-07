@@ -345,7 +345,7 @@ class PawFx {
     // drive trio (2x oversampled, dry path delayed by the oversampler latency so the latency never changes)
     this.os = [new OS2(), new OS2()]; this.drDry = [new Float64Array(32), new Float64Array(32)]; this.drP = 0; this.drDc = [0, 0]; this.mkKey = ''; this.mk = 1;
     // eq
-    this.eqZ = new Float64Array(EQ_N * 8); this.eqD = new Float64Array(EQ_N * 4); this.eqS = new Float64Array(EQ_N * 4); this.eqXp = new Float64Array(EQ_N * 2); this.eqDc = new Float64Array(EQ_N * 2);
+    this.eqZ = new Float64Array(EQ_N * 8); this.eqD = new Float64Array(EQ_N * 4); this.eqS = new Float64Array(EQ_N * 4); this.eqXp = new Float64Array(EQ_N * 2); this.eqDc = new Float64Array(EQ_N * 2); this.eqPi = new Float64Array(EQ_N * 2); this.eqPo = new Float64Array(EQ_N * 2); this.eqMg = new Float64Array(EQ_N * 2).fill(1);
     this.eqEnv = new Float64Array(EQ_N); this.eqKd = new Float64Array(EQ_N); this.eqDyn = new Float64Array(EQ_N);
     // opto leveller (LA-2A style, our own model)
     this.op = { env: 0, gf: 0, gs: 0, gr: 0 }; this.opGR = 0;
@@ -389,7 +389,7 @@ class PawFx {
     // --- coefficients per block ---
     const drOn = drive + trans + fuzz > 0.001;
     let mk = 1; if (drOn) { const key = drive.toFixed(3) + trans.toFixed(3) + fuzz.toFixed(3); if (key !== this.mkKey) { this.mkKey = key; this.mk = purrMakeup(drive, trans, fuzz, 0.5); } mk = this.mk; }
-    const eqAA = 1 - Math.exp(-1 / (0.004 * sr)), eqAR = 1 - Math.exp(-1 / (0.06 * sr)), eqDcK = 1 - Math.exp(-6.2831853 * 15 / sr), eqAct = [];
+    const eqAA = 1 - Math.exp(-1 / (0.004 * sr)), eqAR = 1 - Math.exp(-1 / (0.06 * sr)), eqDcK = 1 - Math.exp(-6.2831853 * 15 / sr), eqPk = 1 - Math.exp(-1 / (0.25 * sr)), eqGk = 1 - Math.exp(-1 / (0.1 * sr)), eqAct = [];
     for (let n = 0; n < EQ_N; n++) { const k = EQ_KEYS[n]; if (!(sk[k.on] > 0.5)) { this.eqKd[n] = 0; this.eqDyn[n] = 0; continue; }
       const ty = sk[k.ty] | 0, f = Math.min(Math.max(sk[k.f], 10), 0.45 * sr), q = sk[k.q];
       const dynOk = sk[k.dy] > 0.5 && (ty === 0 || ty === 1 || ty === 2 || ty === 6), g0 = sk[k.g], geff = dynOk ? g0 + (sk[k.dg] - g0) * this.eqKd[n] : g0;
@@ -427,7 +427,11 @@ class PawFx {
         if (a.secs) for (let t = 0; t < a.secs.length; t++) { const k = a.secs[t], o = (n * 2 + t) * 4; l = bqz(k, l, this.eqZ, o); r = bqz(k, r, this.eqZ, o + 2); }
         if (a.sat) { const F = a.sat[0], A = a.sat[1];
           for (let ch = 0; ch < 2; ch++) { const v = ch ? r : l, bp = bqz(a.bps, v, this.eqS, n * 4 + ch * 2), x = bp * a.d, xp = this.eqXp[n * 2 + ch], dx = x - xp; this.eqXp[n * 2 + ch] = x;
-            const y = Math.abs(dx) > 1e-5 ? (A(x) - A(xp)) / dx : F(0.5 * (x + xp)); let ex = a.am * (y / a.d - bp);
+            const y = Math.abs(dx) > 1e-5 ? (A(x) - A(xp)) / dx : F(0.5 * (x + xp)), ys = y / a.d, k2 = n * 2 + ch;
+            // closed-loop level match of the saturated band (250 ms power, 100 ms glide), so more drive adds harmonics, not a quieter band
+            this.eqPi[k2] += eqPk * (bp * bp - this.eqPi[k2]); this.eqPo[k2] += eqPk * (ys * ys - this.eqPo[k2]);
+            const gt = this.eqPo[k2] > 1e-12 ? Math.min(4, Math.max(0.5, Math.sqrt(this.eqPi[k2] / this.eqPo[k2]))) : 1; this.eqMg[k2] += eqGk * (gt - this.eqMg[k2]);
+            let ex = a.am * (this.eqMg[k2] * ys - bp);
             this.eqDc[n * 2 + ch] += eqDcK * (ex - this.eqDc[n * 2 + ch]); ex -= this.eqDc[n * 2 + ch]; if (ch) r += ex; else l += ex; } }
       }
       // --- opto leveller (LA-2A style): program dependent two stage release, soft saturation, parallel mix ---

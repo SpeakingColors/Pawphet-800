@@ -501,7 +501,7 @@ public:
         sr = sampleRate; sk = Params();
         for (auto& o : os) o = OS2(); for (auto& d : drDry) std::fill (std::begin (d), std::end (d), 0.0); drP = 0; drDc[0] = drDc[1] = 0; mkKey.clear(); mk = 1;
         std::fill (std::begin (eqZ), std::end (eqZ), 0.0); std::fill (std::begin (eqD), std::end (eqD), 0.0); std::fill (std::begin (eqS), std::end (eqS), 0.0);
-        std::fill (std::begin (eqXp), std::end (eqXp), 0.0); std::fill (std::begin (eqDc), std::end (eqDc), 0.0);
+        std::fill (std::begin (eqXp), std::end (eqXp), 0.0); std::fill (std::begin (eqDc), std::end (eqDc), 0.0); std::fill (std::begin (eqPi), std::end (eqPi), 0.0); std::fill (std::begin (eqPo), std::end (eqPo), 0.0); std::fill (std::begin (eqMg), std::end (eqMg), 1.0);
         std::fill (std::begin (eqEnv), std::end (eqEnv), 0.0); std::fill (std::begin (eqKd), std::end (eqKd), 0.0); std::fill (std::begin (eqDyn), std::end (eqDyn), 0.0);
         opEnv = opGf = opGs = opGrS = 0; opGR = 0;
         choN = (int) std::ceil (0.05 * sr); choL.assign ((size_t) choN, 0.0f); choR.assign ((size_t) choN, 0.0f); choW = 0; choPh = 0;
@@ -535,7 +535,7 @@ public:
             if (mkKey != key) { mkKey = key; mk = purrMakeup (drive, trans, fuzz, 0.5); }
             mkv = mk;
         }
-        const double eqAA = 1 - std::exp (-1 / (0.004 * sr)), eqAR = 1 - std::exp (-1 / (0.06 * sr)), eqDcK = 1 - std::exp (-6.2831853 * 15 / sr);
+        const double eqAA = 1 - std::exp (-1 / (0.004 * sr)), eqAR = 1 - std::exp (-1 / (0.06 * sr)), eqDcK = 1 - std::exp (-6.2831853 * 15 / sr), eqPk = 1 - std::exp (-1 / (0.25 * sr)), eqGk = 1 - std::exp (-1 / (0.1 * sr));
         struct EqA { int n; int nsec; BQ secs[2]; bool det; BQ detK; double thr; int sat; BQ bps; double d, am; };
         EqA eqAct[EQ_N]; int nAct = 0;
         const double E_on[8] = { sk.e1on, sk.e2on, sk.e3on, sk.e4on, sk.e5on, sk.e6on, sk.e7on, sk.e8on }, E_ty[8] = { sk.e1ty, sk.e2ty, sk.e3ty, sk.e4ty, sk.e5ty, sk.e6ty, sk.e7ty, sk.e8ty };
@@ -598,7 +598,11 @@ public:
                     for (int ch = 0; ch < 2; ++ch)
                     {
                         const double v = ch ? r : l, bp = bqz (a.bps, v, &eqS[n * 4 + ch * 2]), x = bp * a.d, xp = eqXp[n * 2 + ch], dx = x - xp; eqXp[n * 2 + ch] = x;
-                        const double y = std::fabs (dx) > 1e-5 ? (satA (a.sat, x) - satA (a.sat, xp)) / dx : satF (a.sat, 0.5 * (x + xp)); double ex = a.am * (y / a.d - bp);
+                        const double y = std::fabs (dx) > 1e-5 ? (satA (a.sat, x) - satA (a.sat, xp)) / dx : satF (a.sat, 0.5 * (x + xp)), ys = y / a.d; const int k2 = n * 2 + ch;
+                        // closed-loop level match of the saturated band (250 ms power, 100 ms glide), so more drive adds harmonics, not a quieter band
+                        eqPi[k2] += eqPk * (bp * bp - eqPi[k2]); eqPo[k2] += eqPk * (ys * ys - eqPo[k2]);
+                        const double gt = eqPo[k2] > 1e-12 ? std::min (4.0, std::max (0.5, std::sqrt (eqPi[k2] / eqPo[k2]))) : 1.0; eqMg[k2] += eqGk * (gt - eqMg[k2]);
+                        double ex = a.am * (eqMg[k2] * ys - bp);
                         eqDc[n * 2 + ch] += eqDcK * (ex - eqDc[n * 2 + ch]); ex -= eqDc[n * 2 + ch]; if (ch) r += ex; else l += ex;
                     }
                 }
@@ -699,7 +703,7 @@ public:
 private:
     double sr = 44100; Params sk; bool first = true;
     fxd::OS2 os[2]; double drDry[2][32] {}; int drP = 0; double drDc[2] {}; std::string mkKey; double mk = 1;
-    double eqZ[EQ_N * 8] {}, eqD[EQ_N * 4] {}, eqS[EQ_N * 4] {}, eqXp[EQ_N * 2] {}, eqDc[EQ_N * 2] {}, eqEnv[EQ_N] {}, eqKd[EQ_N] {};
+    double eqZ[EQ_N * 8] {}, eqD[EQ_N * 4] {}, eqS[EQ_N * 4] {}, eqXp[EQ_N * 2] {}, eqDc[EQ_N * 2] {}, eqPi[EQ_N * 2] {}, eqPo[EQ_N * 2] {}, eqMg[EQ_N * 2] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, eqEnv[EQ_N] {}, eqKd[EQ_N] {};
     double opEnv = 0, opGf = 0, opGs = 0, opGrS = 0;
     int choN = 1; std::vector<float> choL, choR; int choW = 0; double choPh = 0;
     std::unique_ptr<fxd::ShimDelay> dly; std::unique_ptr<fxd::ReverbUnit> rev; double dTms = 0, dHold = 0, rTail = 0; fxd::DlyP dlyP; fxd::RevS revS;
