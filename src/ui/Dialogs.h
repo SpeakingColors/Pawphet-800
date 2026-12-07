@@ -250,7 +250,9 @@ public:
         auto setup = [&] (juce::Slider& s, int yy, const juce::String& suffix) { s.setSliderStyle (juce::Slider::LinearHorizontal); s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, 22); s.setTextValueSuffix (suffix); s.setBounds (x + 170, y + yy, 400, 24); addAndMakeVisible (s); };
         setup (tune, 50, " ct"); tune.setNumDecimalPlacesToDisplay (0); setup (vel, 90, ""); vel.setNumDecimalPlacesToDisplay (2); setup (bpm, 130, " BPM"); bpm.setRange (40, 240, 1); bpm.setValue (proc.hostBpm.load(), juce::dontSendNotification);
         bpm.onValueChange = [this] { proc.hostBpm = bpm.getValue(); };
-        tips.setButtonText ("Hover help bubbles (after about 1 second)"); tips.setBounds (x, y + 176, 400, 24); tips.setToggleState (proc.showTips, juce::dontSendNotification); tips.onClick = [this] { proc.showTips = tips.getToggleState(); onChanged(); }; addAndMakeVisible (tips);
+        tips.setButtonText ("Hover help bubbles (after about 1 second)"); tips.setBounds (x, y + 176, 400, 24); tips.setToggleState (proc.showTips, juce::dontSendNotification); tips.onClick = [this] { proc.showTips = tips.getToggleState(); onChanged(); };
+        eqc.setButtonText ("EQ band window closes on a click outside it"); eqc.setBounds (x, y + 206, 400, 24); eqc.setToggleState (proc.eqClose, juce::dontSendNotification); eqc.onClick = [this] { proc.eqClose = eqc.getToggleState(); }; addAndMakeVisible (eqc);
+        addAndMakeVisible (tips);
         makeButton ("Support on Ko-fi", { x, y + 300, 140, 28 }, [] { juce::URL ("https://ko-fi.com/studio87").launchInDefaultBrowser(); });
         makeButton ("Source on GitHub", { x + 150, y + 300, 140, 28 }, [] { juce::URL ("https://github.com/SpeakingColors/Pawphet-800").launchInDefaultBrowser(); });
         makeButton ("Releases", { x + 300, y + 300, 100, 28 }, [] { juce::URL ("https://github.com/SpeakingColors/Pawphet-800/releases").launchInDefaultBrowser(); });
@@ -266,7 +268,7 @@ public:
         g.drawText (juce::String ("Pawphet-800 version ") + JucePlugin_VersionString + ". Free and open source. This plugin never connects to the internet.", x, y + 262, 580, 16, juce::Justification::left, false);
     }
 private:
-    PawphetProcessor& proc; std::function<void()> onChanged; juce::Slider tune, vel, bpm; juce::ToggleButton tips;
+    PawphetProcessor& proc; std::function<void()> onChanged; juce::Slider tune, vel, bpm; juce::ToggleButton tips, eqc;
     juce::SliderParameterAttachment tuneAtt, velAtt;
 };
 }

@@ -5,7 +5,9 @@
 // Kaiser FIR decimation, smooth-knee safety clip after the meter tap.
 // ---------- Purrrverb engines (JS port of SpeakingColors/Purrrverb src/Reverb.h; C++ copy lives in include/pawphet/PurrrReverb.h) ----------
 class PDL { constructor(max) { this.buf = new Float32Array(max + 4); this.w = 0; }
-  clear() { this.buf.fill(0); } push(x) { this.buf[this.w] = x; this.w = (this.w + 1) % this.buf.length; }
+  clear() { this.buf.fill(0); }
+  keepRecent(K) { const n = this.buf.length; K = Math.min(K, n); const s = (this.w - K + n) % n; if (s <= this.w) { this.buf.fill(0, 0, s); this.buf.fill(0, this.w, n); } else this.buf.fill(0, this.w, s); }
+  push(x) { this.buf[this.w] = x; this.w = (this.w + 1) % this.buf.length; }
   read(d) { const n = this.buf.length; let p = this.w - d; while (p < 0) p += n; const i = Math.floor(p), j = (i + 1) % n, f = p - i; return this.buf[i % n] * (1 - f) + this.buf[j] * f; }
   readInt(d) { const n = this.buf.length; return this.buf[(this.w + n - d) % n]; } capacity() { return this.buf.length - 4; } }
 class PAP { constructor(len, maxMod) { this.len = len; this.dl = new PDL(len + (maxMod || 0) + 2); }
@@ -102,13 +104,17 @@ class PShift { constructor(sr, winMs) { this.win = winMs * 0.001 * sr; this.buf 
   tick(x, ratio) { this.buf.push(x); this.phase += (1 - ratio) / this.win; this.phase -= Math.floor(this.phase); let p2 = this.phase + 0.5; p2 -= Math.floor(p2);
     const head = ph => { let w = Math.sin(Math.PI * ph); w *= w; return w * this.buf.read(Math.max(1, ph * this.win + 1)); }; return head(this.phase) + head(p2); } }
 class ShimDelay {
-  constructor(sr) { this.sr = sr; this.dl = [new PDL(Math.trunc(3.2 * sr)), new PDL(Math.trunc(3.2 * sr))]; this.ps = [new PShift(sr, 60), new PShift(sr, 60)];
+  constructor(sr) { this.sr = sr; this.dl = [new PDL(Math.trunc(16.2 * sr)), new PDL(Math.trunc(16.2 * sr))]; this.rg = 1; this.rc = -1; this.ps = [new PShift(sr, 60), new PShift(sr, 60)];
     this.dif = [0, 1].map(() => [0.0051, 0.0079, 0.0113].map(v => new PAP(Math.trunc(v * sr)))); this.lp = [0, 0]; this.sm = [0, 0]; this.lfo = [0, 0]; this.revPh = 0; this.duckEnv = 0; this.duckG = 0;
     this.rng = new Uint32Array(8); this.ph = new Float64Array(8); this.a = new Float64Array(8); this.b = new Float64Array(8);
     for (let k = 0; k < 8; k++) { this.rng[k] = Math.imul(0x9E3779B9, k + 3) >>> 0; this.ph[k] = k / 8; this.a[k] = this.rnd(k); this.b[k] = this.rnd(k); } this.oL = 0; this.oR = 0; }
+  // CLEAR ON (note, beat, bar...): fade the echoes out over 4 ms, then wipe everything older than the fade
+  reset() { if (this.rc < 0) this.rc = Math.max(1, Math.round(0.004 * this.sr)); }
   rnd(k) { this.rng[k] = pLcg(this.rng[k]); return ((this.rng[k] >>> 8) & 0xFFFF) / 32768 - 1; }
   mod(k) { let t = this.ph[k]; t = t * t * (3 - 2 * t); return this.a[k] + (this.b[k] - this.a[k]) * t; }
-  process(inL, inR, p) { const sr = this.sr, twoPi = 6.2831853; const ratio = Math.pow(2, p.shiftSemis / 12), damp = p.hold ? 0 : Math.exp(-twoPi * p.dampHz / sr);
+  process(inL, inR, p) { const sr = this.sr, twoPi = 6.2831853;
+    if (this.rc >= 0) { this.rg = Math.max(0, this.rg - 1 / (0.004 * sr)); if (--this.rc <= 0) { const K = Math.round(0.004 * sr) + 2; this.dl[0].keepRecent(K); this.dl[1].keepRecent(K); this.lp[0] = this.lp[1] = this.sm[0] = this.sm[1] = 0; this.ps[0].buf.clear(); this.ps[1].buf.clear(); this.rc = -1; this.rg = 0; } }
+    else if (this.rg < 1) this.rg = Math.min(1, this.rg + 1 / (0.004 * sr)); const ratio = Math.pow(2, p.shiftSemis / 12), damp = p.hold ? 0 : Math.exp(-twoPi * p.dampHz / sr);
     const dry = [inL, inR], inn = [inL, inR], out = [0, 0], fb = [0, 0], d2 = [0, 0], dv = [0, 0], mt = [0, 0];
     const tape = p.type === 1, pong = p.type === 2, chor = p.type === 3, rev = p.type === 4;
     if (pong) { const m = 0.5 * (inL + inR); inn[0] = m; inn[1] = 0; } if (p.hold) { inn[0] = 0; inn[1] = 0; }
@@ -125,12 +131,12 @@ class ShimDelay {
       if (rev) { const h1 = this.revPh, h2 = this.revPh + 0.5 - Math.floor(this.revPh + 0.5), w1 = Math.sin(Math.PI * h1), w2 = Math.sin(Math.PI * h2);
         d = w1 * w1 * this.dl[c].read(Math.min(maxD, Math.max(2, base * h1 + 2))) + w2 * w2 * this.dl[c].read(Math.min(maxD, Math.max(2, base * h2 + 2))); } else d = this.dl[c].read(t);
       this.lp[c] = d * (1 - damp) + this.lp[c] * damp; if (smearEff > 0.001) { this.sm[c] += ks * (this.lp[c] - this.sm[c]); this.lp[c] = this.sm[c]; }
-      const shifted = this.ps[c].tick(this.lp[c], ratio); fb[c] = (this.lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback;
+      const shifted = this.ps[c].tick(this.lp[c], ratio); fb[c] = (this.lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback * this.rg;
       if (p.tap2 > 0) d2[c] = p.tap2 * this.dl[c].read(Math.min(maxD, Math.max(2, base * p.tap2Ratio)));
       if (nv > 1) { let sum = 0, wsq = 0; for (let k = 1; k < nv; k++) { const w = Math.exp(p.slope * 1.5 * (k / nv - 0.5) * 2); sum += w * this.dl[c].read(Math.min(maxD, Math.max(2, base * k / nv + wanderS * this.mod((k * 2 + c) % 8)))); wsq += w * w; } dv[c] = 0.7 * sum / Math.sqrt(Math.max(1e-6, wsq)); } }
     const ax = Math.min(1, Math.abs(xf));
     for (let c = 0; c < 2; c++) { let x = inn[c]; if (p.diffusion > 0) { const g = 0.15 + 0.5 * p.diffusion; for (const a of this.dif[c]) x = a.tick(x, g); }
-      this.dl[c].push(x + Math.tanh(fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (this.lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level; }
+      this.dl[c].push(x + Math.tanh(fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (this.lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level * this.rg; }
     this.oL = out[0]; this.oR = out[1]; } }
 class ReverbUnit {
   constructor(sr) { this.sr = sr; this.plate = new PlateRev(sr); this.hall = new HallRev(sr); this.velvet = new VelvetRev(sr); this.lex = new LexRev(sr); this.ps = [new PShift(sr, 80), new PShift(sr, 80)]; this.qs = [new PShift(sr, 80), new PShift(sr, 80)]; this.pp = {}; this.last = [0, 0]; this.f = new Float64Array(4); this.oL = 0; this.oR = 0; }
@@ -159,19 +165,20 @@ class ReverbUnit {
 // ---------- FX rack: Drive trio, EQ, chorus, delay, reverb (Purrrverb engines), OTT, Dance Master 2, lookahead limiter ----------
 // Everything is off by default (old sounds unchanged). Order: drive, eq, chorus, delay, reverb, ott, dance master 2, limiter.
 // Reverb and delay engines are JS ports of Purrrverb (src/Reverb.h); drive trio is ported from PurrOne.
-const FX_DIVS = [0.25, 0.5, 0.75, 1, 1.5, 2];                        // delay time in beats: 1/16, 1/8, 1/8., 1/4, 1/4., 1/2
+const FX_DIVS = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16];             // delay time in beats: 1/16, 1/8, 1/8., 1/4, 1/4., 1/2, 1 bar, 2 bars, 4 bars
+const FX_RST = [0, 0, 1, 4, 8, 16];                                  // CLEAR ON: off, note, beat, bar, 2 bars, 4 bars (grid length in beats)
 const EQ_N = 8, EQ_F0 = [30, 120, 300, 700, 1500, 3500, 8000, 16000];
 const EQ_KEYS = []; for (let n = 1; n <= EQ_N; n++) EQ_KEYS.push({ on: 'e' + n + 'on', ty: 'e' + n + 'ty', f: 'e' + n + 'f', g: 'e' + n + 'g', q: 'e' + n + 'q', dy: 'e' + n + 'dy', th: 'e' + n + 'th', dg: 'e' + n + 'dg', sa: 'e' + n + 'sa', am: 'e' + n + 'am' });
 const FX_DEF = { drive:0, trans:0, fuzz:0, drvMix:1,
   choMix:0, choRate:0.35, choDepth:0.5,
-  dlyMix:0, dlyDiv:1, dlyFb:0.35, dlyTone:0.6, dlyType:2, dlyShift:0, dlyShim:0, dlyWide:0, dlyDuck:0, dlyMod:0,
+  dlyMix:0, dlyDiv:1, dlyFb:0.35, dlyTone:0.6, dlyType:2, dlyShift:0, dlyShim:0, dlyWide:0, dlyDuck:0, dlyMod:0, dlySync:0, dlyMs:400, dlyRst:0,
   revMix:0, revType:1, revSize:1, revDecay:0.6, revDamp:6000, revPre:10, revMod:0.5, revColor:0, revShift:12, revShim:0, revShift2:7, revShim2:0, revHp:20, revLp:20000, revLevel:1,
   lexMix:0, lexMode:0, lexBass:1, lexXover:500, lexShape:0.5, lexSpread:0.5, lexDiff:0.7, lexSpin:0.5, lexWander:0.5, lexEarly:0.5,
   opMode:0, opPr:22, opGn:50, opMix:0,
   ottAmt:0, dmMix:0, dmAmt:0.5, dmB1:1, dmB2:1, dmB3:1, dmB4:1, dmOut:0 };
 for (let n = 0; n < EQ_N; n++) { const k = EQ_KEYS[n]; FX_DEF[k.on] = 0; FX_DEF[k.ty] = 0; FX_DEF[k.f] = EQ_F0[n]; FX_DEF[k.g] = 0; FX_DEF[k.q] = 1; FX_DEF[k.dy] = 0; FX_DEF[k.th] = -24; FX_DEF[k.dg] = -6; FX_DEF[k.sa] = 0; FX_DEF[k.am] = 0.3; }
 const FX_KEYS = Object.keys(FX_DEF);
-const FX_INT = { dlyDiv:1, dlyType:1, revType:1, lexMode:1, opMode:1 };
+const FX_INT = { dlyDiv:1, dlyType:1, dlySync:1, dlyRst:1, revType:1, lexMode:1, opMode:1 };
 for (const k of EQ_KEYS) { FX_INT[k.on] = 1; FX_INT[k.ty] = 1; FX_INT[k.dy] = 1; FX_INT[k.sa] = 1; }
 const PI_ = Math.PI;
 const pSstep = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -259,7 +266,7 @@ class PawFx {
     this.dly = null; this.rev = null; this.dTms = 0; this.dlyP = { timeMs: 450, feedback: 0.35, shiftSemis: 0, dampHz: 5000, mix: 0.5, shimmerAmount: 0, crossFb: 0, wide: 0, tap2: 0, tap2Ratio: 0.5, voices: 1, slope: 0, wander: 0, spin: 0.5, diffusion: 0, type: 2, hold: false, duck: 0, duckThr: 0.3, smear: 0, modDepth: 0, modRate: 0.8, level: 1 };
     this.revP = { decay: 0.6, dampHz: 6000, preDelayMs: 0, size: 1, modDepth: 0.5, color: 0, special: 0.5, bass: 1, xoverHz: 500, shape: 0.5, spread: 0.5, diffusion: 0.7, spin: 0.5, wander: 0.5, early: 0.5, lexMode: 0 };
     this.revS = { type: 1, p: this.revP, shimmerSemis: 12, shimmerAmount: 0, shimmer2Semis: 7, shimmer2Amount: 0, wetHpHz: 20, wetLpHz: 20000, shimmer: true, spGain: 1, shGain: 1, lxGain: 1, lexBlend: 0, mix: 0, level: 1 };
-    this.dHold = 0; this.rTail = 0;
+    this.dHold = 0; this.rTail = 0; this.beat = 0; this.noteRst = false;   // beat: song position in beats (the plugin sets it from the host)
     // OTT and Dance Master 2
     this.ott = null; this.ottInit(); this.dmInit();
     // limiter
@@ -304,7 +311,8 @@ class PawFx {
     const opOn = sk.opMix > 0.001, OP = this.op, opThr = -(4 + sk.opPr * 0.4), opRatio = sk.opMode === 1 ? 10 : 3, opKnee = sk.opMode === 1 ? 8 : 12, opGainDb = (sk.opGn - 50) / 50 * 15, opMix = sk.opMix;
     const opAA = 1 - Math.exp(-1 / (0.002 * sr)), opAR = 1 - Math.exp(-1 / (0.04 * sr)), opFA = 1 - Math.exp(-1 / (0.008 * sr)), opFR = 1 - Math.exp(-1 / (0.09 * sr)), opSA = 1 - Math.exp(-1 / (0.035 * sr)), opSR = 1 - Math.exp(-1 / (1.6 * sr));
     const choHz = 0.1 * Math.pow(30, sk.choRate), choInc = choHz / sr, choDepth = (0.0008 + 0.0038 * sk.choDepth) * sr, choBase = 0.0115 * sr, choOn = choMix > 0.001;
-    const beats = FX_DIVS[Math.min(5, Math.max(0, Math.round(sk.dlyDiv)))], dTarget = Math.min(3.0, beats * 60 / P.bpm) * 1000;
+    const beats = FX_DIVS[Math.min(8, Math.max(0, Math.round(sk.dlyDiv)))], dTarget = sk.dlySync === 1 ? Math.min(16000, Math.max(1, sk.dlyMs)) : Math.min(16.0, beats * 60 / P.bpm) * 1000;
+    const rstM = Math.min(5, Math.max(0, Math.round(sk.dlyRst))), gl = FX_RST[rstM], bInc = P.bpm / 60 / sr;
     const dlOn = dlyMix > 0.001 || this.dHold > 0, dp = this.dlyP;
     if (dlOn && !this.dly) { this.dly = new ShimDelay(sr); this.dTms = dTarget; }
     dp.feedback = 0.9 * sk.dlyFb; dp.dampHz = 1500 * Math.pow(8, sk.dlyTone); dp.mix = dlyMix; dp.type = sk.dlyType; dp.shiftSemis = sk.dlyShift; dp.shimmerAmount = sk.dlyShim; dp.wide = 0.5 * sk.dlyWide; dp.duck = sk.dlyDuck; dp.modDepth = sk.dlyMod;
@@ -357,6 +365,8 @@ class PawFx {
         l += (wl - l) * choMix * 0.7; r += (wr - r) * choMix * 0.7;
       }
       // --- delay (Purrrverb shimmer delay: Studio, Tape, Pong, Modulated, Reverse) ---
+      if (dlOn) { if (gl) { if (Math.floor((this.beat + bInc) / gl) !== Math.floor(this.beat / gl)) this.dly.reset(); } else if (rstM === 1 && this.noteRst) this.dly.reset(); }
+      this.noteRst = false; this.beat += bInc;
       if (dlOn) { this.dTms += (dTarget - this.dTms) * 0.0006; dp.timeMs = this.dTms; this.dly.process(l, r, dp); l = this.dly.oL; r = this.dly.oR; this.dHold = dlyMix > 0.001 ? sr * 8 : Math.max(0, this.dHold - 1); }
       // --- reverb (Purrrverb: plate, hall, velvet, room, chamber, arena, shimmer, Lexicat) ---
       if (rvOn) { this.rev.process(l, r, rs); l = this.rev.oL; r = this.rev.oR; }
@@ -470,7 +480,7 @@ class PawEngine {
     return { on:false, gate:false, note:60, key:60, vel:1, pitch:60, target:60, age:0,
       pA:Math.random(), pB:Math.random(), triA:0, triB:0,
       s1:0, s2:0, s3:0, s4:0, fe:0, fst:0, ae:0, ast:0,
-      lA:new Float64Array(3), lB:new Float64Array(3), tA:new Float64Array(3), tB:new Float64Array(3), fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
+      lA:new Float64Array(7), lB:new Float64Array(7), tA:new Float64Array(7), tB:new Float64Array(7), fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
   }
   scopeHz() { let lo = 999; for (const v of this.voices) if (v.on && v.gate && !v.steal && v.note < lo) lo = v.note; return lo < 999 ? 440 * Math.pow(2, (lo + this.P.aFreq + 12 * this.P.aOct - 69) / 12) : this.lastHz; }
   rand() { this.rng = (this.rng * 1664525 + 1013904223) >>> 0; return this.rng / 4294967296; }
@@ -533,6 +543,7 @@ class PawEngine {
     this.stop(n);
   }
   play(n, vel) {
+    this.fx.noteRst = true;   // delay CLEAR ON NOTE (arp and seq notes count too)
     if (this.P.lfoMode === 2) { this.lfoPh = 0; }
     if (this.P.lfo2Mode === 2) { this.lfo2Ph = 0; }
     const mode = this.P.vmode;
@@ -601,7 +612,7 @@ class PawEngine {
     if (fresh) {
       v.pitch = glide ? (this.lastNote !== undefined ? this.lastNote : note) : note;
       v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.me = 0; v.triA = 0; v.triB = 0;
-      v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 3; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
+      v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 7; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
       v.cutRnd = (this.rand() - 0.5) * 0.6; v.dRnd = this.rand() * 6.28;
       v.tolA = this.rand() - 0.5; v.tolB = this.rand() - 0.5; v.tolT = this.rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0; v.dcA = 0; v.dcB = 0;
       v.fade = 1; v.steal = false; v.on = true; v.onT = 0;
@@ -706,14 +717,14 @@ class PawEngine {
     const piOS = Math.PI / fsOS, velS = P.velSens, kSlew = 1 - Math.exp(-2 * Math.PI * 16000 / fsOS);
     // oscillator layers: extra detuned / octave copies of both oscillators inside every voice (cheap, one filter per voice).
     // Layer gains glide in and out (10 ms) so changing LAYERS never clicks.
-    const NLt = Math.min(3, Math.max(0, Math.round(P.layers) - 1));
-    const lr = this.lr || (this.lr = new Float64Array(3)), lg = this.lg || (this.lg = new Float64Array(3)), lw = this.lw || (this.lw = new Float64Array(3));
+    const NLt = Math.min(7, Math.max(0, Math.round(P.layers) - 1));
+    const lr = this.lr || (this.lr = new Float64Array(7)), lg = this.lg || (this.lg = new Float64Array(7)), lw = this.lw || (this.lw = new Float64Array(7));
     const dc = 4 + S.uniDetune * 36, ex = [];
     if (P.layerOct) ex.push(1200 + dc * 0.5);
     if (P.layerSub) ex.push(-1200 - dc * 0.5);
-    ex.push(dc, -dc, dc * 2);
+    ex.push(dc, -dc, dc * 2, -dc * 2, dc * 1.5, -dc * 1.5, dc * 0.5, -dc * 0.5);   // first three unchanged so old sounds stay the same
     let NL = 0, w2s = 0;
-    for (let l = 0; l < 3; l++) {
+    for (let l = 0; l < 7; l++) {
       lg[l] += ((l < NLt ? 1 : 0) - lg[l]) * sm; if (lg[l] < 0.0005 && l >= NLt) lg[l] = 0;
       lr[l] = exp2(ex[l] / 1200); lw[l] = 0.8 * lg[l]; w2s += lw[l] * lw[l]; if (lg[l] > 0) NL = l + 1;
     }
@@ -768,7 +779,7 @@ class PawEngine {
       let gl = 1, gr = 1;
       if ((v.pan !== 0 && S.uniSpread > 0.001) || mPan !== 0) { const a = (Math.max(-1, Math.min(1, v.pan * S.uniSpread + mPan)) + 1) * 0.785398; gl = Math.cos(a) * 1.4142; gr = Math.sin(a) * 1.4142; stereo = true; }
       const lA = v.lA, lB = v.lB, tA = v.tA, tB = v.tB;
-      const lrv = this.lrv || (this.lrv = new Float64Array(3)), wd = 1.5 + 4 * S.uniDetune;
+      const lrv = this.lrv || (this.lrv = new Float64Array(7)), wd = 1.5 + 4 * S.uniDetune;
       for (let l = 0; l < NL; l++) lrv[l] = lr[l] * exp2(wd * Math.sin(v.dRnd * 0.35 + l * 2.1 + vi * 0.9) / 1200);
       let aPend = v.aPend || 0, lpA = v.lpA || 0, lpB = v.lpB || 0, dcA = v.dcA || 0, dcB = v.dcB || 0;
       let s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast || 0;

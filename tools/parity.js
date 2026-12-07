@@ -5,6 +5,7 @@ const bin = process.argv[2] || 'build/pawphet_render';
 const scen = {
   'poly chord': 'on 48 0.8\non 55 0.8\non 64 0.8\nrun 0.6\noff 48\noff 55\noff 64\nrun 0.4',
   'stack 8x': 'vmode 4\nuniVoices 8\nlayers 2\non 48 0.8\non 60 0.8\nrun 0.8',
+  'stack 32x layers 8': 'vmode 4\nuniVoices 32\nlayers 8\nlayerOct 1\nuniDetune 0.6\non 48 0.8\non 55 0.8\nrun 0.6\noff 48\nrun 0.2',
   'unison+layers4': 'vmode 3\nuniVoices 6\nlayers 4\nlayerOct 1\nlayerSub 1\non 52 0.9\nrun 0.6\noff 52\nrun 0.3',
   'sync+pm': 'sync 1\npmFenv 0.4\npmOscB 0.2\naSaw 1\nbPulse 1\nres 0.6\non 45 1\nrun 0.7',
   'mono legato glide': 'vmode 2\nglide 0.3\non 50 0.8\nrun 0.2\non 57 0.8\nrun 0.3\noff 57\nrun 0.2',
@@ -19,6 +20,8 @@ const scen = {
   'wheels lfoFM': 'mw 0.7\nat 0.5\nbend 0.5\nm1s 7\nm1d 15\nm1a 1\nm2s 9\nm2d 8\nm2a 0.5\nlfoFM 1\nlfoAmt 0.4\npmOscB 0.3\nbFreq 12\nlfo2Mode 2\non 60 0.8\nrun 0.6',
   'fx eq dyn sat opto': 'e1on 1\ne1ty 1\ne1g 6\ne1sa 2\ne1am 0.6\ne3on 1\ne3ty 0\ne3f 400\ne3g 4\ne3dy 1\ne3th -30\ne3dg -8\ne6on 1\ne6ty 6\ne6g 5\ne6sa 6\ne6am 0.5\ne8on 1\ne8ty 4\ne8f 9000\nopMix 0.8\nopPr 60\nopMode 1\non 48 0.9\non 55 0.9\nrun 0.8',
   'fx delays': 'dlyMix 0.5\ndlyType 1\ndlyMod 0.6\ndlyShim 0.4\ndlyShift 12\ndlyWide 0.5\ndlyDuck 0.5\non 60 0.9\nrun 0.3\noff 60\nrun 0.6\ndlyType 4\non 64 0.9\nrun 0.5',
+  'delay free + clear': 'dlyMix 0.5\ndlySync 1\ndlyMs 180\ndlyFb 0.6\ndlyRst 1\non 60 0.9\nrun 0.25\noff 60\non 64 0.9\nrun 0.4\ndlySync 0\ndlyDiv 1\ndlyRst 2\non 67 0.8\nrun 0.9',
+  'delay 1 bar clear 2 bars': 'bpm 170\ndlyMix 0.6\ndlyDiv 6\ndlyFb 0.7\ndlyRst 4\non 55 0.9\nrun 0.3\noff 55\nrun 2.6',
   'fx reverbs': 'revMix 0.5\nrevType 0\nrevShim 0.5\non 60 0.9\nrun 0.3\noff 60\nrevType 2\nrevColor 0.5\nrun 0.3\nrevType 5\nlexMix 0.6\nlexMode 3\nrevHp 200\nrevLp 8000\non 67 0.8\nrun 0.6',
   'fx multiband': 'dmMix 1\ndmAmt 0.7\ndmB2 0.5\ndmOut 2\nottAmt 0.4\ndrive 0.4\ntrans 0.5\nfuzz 0.3\ndrvMix 0.8\non 36 1\non 48 1\non 60 1\nrun 0.8',
 };

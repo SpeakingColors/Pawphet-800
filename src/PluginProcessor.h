@@ -61,7 +61,7 @@ public:
     // meters for the FX page
     std::atomic<float> fxOpGR { 0 }, fxLimGR { 0 }, fxDmGR[4] {}, fxEqDyn[8] {};
     std::atomic<int> editorW { 1200 };
-    bool showTips = true, showEyes = true;   // saved with the plugin, not with sounds
+    bool showTips = true, showEyes = true, eqClose = true;   // eqClose: the EQ band window closes on a click outside it   // saved with the plugin, not with sounds
 
 private:
     pawphet::Engine engine;

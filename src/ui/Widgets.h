@@ -48,6 +48,7 @@ inline juce::String fmtValue (const juce::String& id, double v, int lfoMode)
     if (id == "revDecay") return juce::String (0.3 + 9.7 * v * v, 1) + " s";
     if (id == "revSize" || id == "lexBass") return juce::String (v, 2) + "x";
     if (id == "revPre") return juce::String ((int) std::round (v)) + " ms";
+    if (id == "dlyMs") return v < 1000 ? juce::String ((int) std::round (v)) + " ms" : juce::String (v / 1000, 2) + " s";
     if (id == "revDamp" || id == "lexXover") return fmtHz (v);
     if (id == "revHp") return v <= 20.5 ? "OFF" : fmtHz (v);
     if (id == "revLp") return v >= 19999 ? "OFF" : fmtHz (v);

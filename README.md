@@ -12,9 +12,9 @@ See the [Releases](https://github.com/SpeakingColors/Pawphet-800/releases) page:
 - 24 dB ladder filter, two envelopes, LFO (6 shapes, free, sync or retrigger)
 - MOD page: LFO 2, mod envelope, pitch bend, mod wheel, aftertouch and an 8-slot mod matrix (10 sources, 16 destinations), with quick routes
 - Voice modes: Poly, Mono, Legato, Unison, Stack (2x to 16x) and Chord
-- Up to 4 oscillator layers per voice, octave and sub layers, per-voice drift
+- Stack up to 32 voices per note and up to 8 oscillator layers per voice (512 oscillators per note at most), octave and sub layers, per-voice drift
 - Arpeggiator, step sequencer, hold
-- FX page: drive trio, 8-band EQ (dynamic and saturation per band), opto leveller, chorus, delay (5 types), reverb (6 types, shimmer, Lexicat hall), OTT, multiband compressor and an always-on lookahead limiter (-0.3 dB ceiling). Module presets and 16 rack presets. Effects are saved with each sound. Values are starting points, not tuned by ear yet.
+- FX page: drive trio, 8-band EQ (dynamic and saturation per band), opto leveller, chorus, delay (5 types), reverb (6 types, shimmer, Lexicat hall), OTT, multiband compressor and an always-on lookahead limiter (-0.3 dB ceiling). Module presets and 16 rack presets, plus your own (save, rename, delete); a module you changed shows Custom (unsaved). Delay: SYNC or FREE time, up to 4 bars, clear echoes on note, beat or bars. Effects are saved with each sound. Values are starting points, not tuned by ear yet.
 - Pulse width mod (LFO) knobs on both oscillators.
 - 1105 factory sounds in banks A to J (all checked to sound different), 4 user banks K to N, favorites, search over every bank, program numbers 1 to 1280 on the keypad.
 - Export and import: save one sound or a whole bank as a small .json file (EXPORT SOUND, EXPORT BANK in the preset browser) and load it back with IMPORT into a user bank K to N. The plugin and the playable page use the same files.

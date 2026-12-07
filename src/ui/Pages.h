@@ -49,13 +49,13 @@ public:
     explicit FxPage (PageCtx c) : ctx (std::move (c))
     {
         setInterceptsMouseClicks (false, true);
-        modIdx.fill (0);
+        modIdx.fill (0); loadUser(); juce::Desktop::getInstance().addGlobalMouseListener (this);
         // rack preset bar
-        rackBar = add ({ 300, 112, 330, 28 }, [this] { const auto& p = fxpresets::list[rack]; return juce::String (p.name) + "   " + p.cat + " \xc2\xb7 " + juce::String (rack + 1) + "/" + juce::String (fxpresets::count); }, {}, {}, col::ice, 12.f);
+        rackBar = add ({ 300, 112, 330, 28 }, [this] { return rackText(); }, {}, [this] { rackMenu(); }, col::ice, 12.f);
         rackBar->getProperties().set ("noplate", true);
         add ({ 150, 112, 140, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x97\x82"); }, {}, [this] { applyRack (rack - 1); }, col::pink, 14.f)->getProperties().set ("noplate", true);
         add ({ 640, 112, 140, 28 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB8"); }, {}, [this] { applyRack (rack + 1); }, col::pink, 14.f)->getProperties().set ("noplate", true);
-        ctx.tip (*rackBar, "FX rack preset. Sets every module below at once. Each module also has its own presets.");
+        ctx.tip (*rackBar, "FX rack preset. Click for the list and to save, rename or delete your own racks. Arrows step through them. Shows Custom (unsaved) when you changed something.");
         // module preset bars: { module, x, y, w, colour }
         struct MB { int m; int x, y, w; juce::uint32 c; };
         const MB mbs[] = { { 0, 24, 182, 200, 0xffFF7BB1 }, { 1, 258, 182, 340, 0xff02EBBA }, { 2, 882, 182, 210, 0xffFFA600 }, { 3, 1126, 182, 230, 0xff6CC9F5 },
@@ -64,15 +64,19 @@ public:
         {
             const int m = b.m; const juce::Colour cc (b.c);
             add ({ b.x, b.y, 22, 20 }, [] { return juce::String::fromUTF8 ("\xE2\x97\x82"); }, {}, [this, m] { applyMod (m, modIdx[(size_t) m] - 1); }, cc, 12.f)->getProperties().set ("noplate", true);
-            auto* nm = add ({ b.x + 24, b.y, b.w - 48, 20 }, [this, m] { return juce::String (fxpresets::modules[m].presets[modIdx[(size_t) m]].name); }, {}, {}, col::ice, 9.5f);
+            const bool narrow = b.w < 130;
+            auto* nm = add ({ b.x + 24, b.y, b.w - 48, 20 }, [this, m, narrow] { return modName (m, narrow); }, {}, {}, col::ice, 9.5f);
+            nm->click = [this, m, nm] { modMenu (m, nm); };
             nm->getProperties().set ("box", true);
-            ctx.tip (*nm, "Module preset. Arrows step through the presets of this module only.");
+            ctx.tip (*nm, "Module preset. Click for the list and to save, rename or delete your own (marked with a star). Arrows step through them. Shows Custom (unsaved) when you changed something.");
             add ({ b.x + b.w - 22, b.y, 22, 20 }, [] { return juce::String::fromUTF8 ("\xE2\x96\xB8"); }, {}, [this, m] { applyMod (m, modIdx[(size_t) m] + 1); }, cc, 12.f)->getProperties().set ("noplate", true);
         }
         // opto mode
         chips ({ 884, 208 }, 99, 22, 8, { "COMPRESS", "LIMIT" }, "opMode", col::amber, "Opto mode. COMPRESS is gentle (about 3:1). LIMIT is firm (about 10:1).");
         // delay time and type
-        chips ({ 26, 452 }, 56, 22, 4, { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2" }, "dlyDiv", col::orange, "Delay time, in note lengths of the host tempo.");
+        chips ({ 26, 452 }, 38, 22, 3, { "1/16", "1/8", "1/8 D", "1/4", "1/4 D", "1/2", "1 BAR", "2 BAR", "4 BAR" }, "dlyDiv", col::orange, "Delay time: note lengths and bars of the host tempo.");
+        chips ({ 26, 504 }, 40, 22, 3, { "SYNC", "FREE" }, "dlySync", col::amber, "Delay timing. SYNC: note lengths and bars of the tempo. FREE: the TIME knob in milliseconds.");
+        chips ({ 118, 504 }, 41, 22, 3, { "KEEP", "NOTE", "BEAT", "BAR", "2 BAR", "4 BAR" }, "dlyRst", col::pink, "Clear echoes on. KEEP: echoes ring on. NOTE: a new note clears the old echoes, so the echoes follow each note. BEAT, BAR, 2 BAR, 4 BAR: clears them on the grid, for gated and looping delays. Fades out in 4 ms, no clicks.");
         chips ({ 26, 478 }, 68, 22, 4, { "STUDIO", "TAPE", "PONG", "MOD", "REVERSE" }, "dlyType", col::amber, "Delay type. Studio: clean. Tape: wow, flutter, dark repeats. Pong: bounces left and right. Mod: chorused repeats. Reverse: swells into the echo.");
         // reverb type chips
         static const char* rt[] = { "PLATE", "HALL", "VELVET", "ROOM", "CHAMBER", "ARENA", "SHIMMER", "LEXICAT" };
@@ -107,7 +111,7 @@ public:
         vis.push_back (std::make_unique<Vis> (*this, Vis::Drive)); vis.back()->setBounds (26, 210, 196, 90);
         vis.push_back (std::make_unique<Vis> (*this, Vis::Opto)); vis.back()->setBounds (884, 236, 206, 74);
         vis.push_back (std::make_unique<Vis> (*this, Vis::Chorus)); vis.back()->setBounds (1128, 210, 226, 90);
-        vis.push_back (std::make_unique<Vis> (*this, Vis::Delay)); vis.back()->setBounds (26, 506, 356, 92);
+        vis.push_back (std::make_unique<Vis> (*this, Vis::Delay)); vis.back()->setBounds (26, 530, 356, 68);
         vis.push_back (std::make_unique<Vis> (*this, Vis::Reverb)); vis.back()->setBounds (420, 530, 238, 152);
         vis.push_back (std::make_unique<Vis> (*this, Vis::Ott)); vis.back()->setBounds (974, 454, 96, 140);
         vis.push_back (std::make_unique<Vis> (*this, Vis::Dm)); vis.back()->setBounds (1108, 454, 246, 142);
@@ -127,6 +131,7 @@ public:
     // ---- per frame ----
     void poll()
     {
+        if (--matchTick <= 0) { updateMatches(); matchTick = 3; }
         for (auto* c : chipsList) c->poll();
         const bool L = ctx.get ("lexMix") > 0.02; for (auto* c : lexChips) c->setVisible (L && isVisible());
         oGR[(size_t) gp] = ctx.proc.fxOpGR.load(); gp = (gp + 1) % (int) oGR.size();
@@ -166,25 +171,191 @@ private:
             ctx.tip (*ch, tipT); ++i;
         }
     }
+public:
+    // ---- module and rack presets: factory ones plus your own, kept in fx_presets.json (same JSON as the playable page) ----
+    struct UEntry { juce::String name, cat; std::vector<std::pair<juce::String, double>> p; };
+    std::array<std::vector<UEntry>, 8> umod; std::vector<UEntry> urack;
+    std::array<int, 8> modMatch {}; int rackMatch = 0, matchTick = 0;
+    juce::File fxFile() const { return ctx.proc.store.dir().getChildFile ("fx_presets.json"); }
+    static std::vector<std::pair<juce::String, double>> readP (const juce::var& v)
+    {
+        std::vector<std::pair<juce::String, double>> out;
+        if (auto* o = v.getDynamicObject()) for (auto& pr : o->getProperties()) if (pr.value.isDouble() || pr.value.isInt() || pr.value.isInt64()) out.push_back ({ pr.name.toString(), (double) pr.value });
+        return out;
+    }
+    static juce::var writeEntry (const UEntry& e)
+    {
+        auto* o = new juce::DynamicObject(); o->setProperty ("name", e.name); if (e.cat.isNotEmpty()) o->setProperty ("cat", e.cat);
+        auto* pp = new juce::DynamicObject(); for (auto& kv : e.p) pp->setProperty (kv.first, kv.second); o->setProperty ("p", juce::var (pp)); return juce::var (o);
+    }
+    void loadUser()
+    {
+        const auto v = juce::JSON::parse (fxFile());
+        for (int m = 0; m < fxpresets::moduleCount; ++m)
+            if (auto* a = v["modules"][fxpresets::modules[m].id].getArray())
+                for (auto& x : *a) { UEntry e { x["name"].toString().substring (0, 28), {}, readP (x["p"]) }; if (e.name.isNotEmpty()) umod[(size_t) m].push_back (e); }
+        if (auto* a = v["racks"].getArray())
+            for (auto& x : *a) { UEntry e { x["name"].toString().substring (0, 28), x["cat"].toString(), readP (x["p"]) }; if (e.name.isNotEmpty()) urack.push_back (e); }
+    }
+    void saveUser()
+    {
+        auto* root = new juce::DynamicObject(); auto* mods = new juce::DynamicObject();
+        for (int m = 0; m < fxpresets::moduleCount; ++m) { juce::Array<juce::var> a; for (auto& e : umod[(size_t) m]) a.add (writeEntry (e)); mods->setProperty (fxpresets::modules[m].id, a); }
+        root->setProperty ("modules", juce::var (mods)); juce::Array<juce::var> r; for (auto& e : urack) r.add (writeEntry (e)); root->setProperty ("racks", r);
+        fxFile().getParentDirectory().createDirectory(); fxFile().replaceWithText (juce::JSON::toString (juce::var (root)));
+        matchTick = 0;
+    }
+    static double defOf (const char* key) { int n; const auto* t = paramTable (n); for (int j = 0; j < n; ++j) if (! std::strcmp (t[j].id, key)) return t[j].def; return 0; }
+    int modCount (int m) const { return fxpresets::modules[m].np + (int) umod[(size_t) m].size(); }
+    double modValue (int m, int idx, const char* key) const
+    {
+        const auto& mod = fxpresets::modules[m];
+        if (idx < mod.np) { const auto& pr = mod.presets[idx]; for (int j = 0; j < pr.n; ++j) if (! std::strcmp (pr.kv[j].id, key)) return pr.kv[j].v; return defOf (key); }
+        for (auto& kv : umod[(size_t) m][(size_t) (idx - mod.np)].p) if (kv.first == key) return kv.second;
+        return defOf (key);
+    }
+    static bool near (double a, double b) { return std::fabs (a - b) <= 1e-4 * (1 + std::fabs (b)); }
+    bool modMatches (int m, int idx) const
+    {
+        const auto& mod = fxpresets::modules[m];
+        for (int i = 0; i < mod.nk; ++i) if (! near (ctx.get (mod.keys[i]), modValue (m, idx, mod.keys[i]))) return false;
+        return true;
+    }
+    int findMod (int m) const
+    {
+        const int cur = modIdx[(size_t) m]; if (cur < modCount (m) && modMatches (m, cur)) return cur;
+        for (int i = 0; i < modCount (m); ++i) if (modMatches (m, i)) return i;
+        return -1;
+    }
+    int rackCount() const { return fxpresets::count + (int) urack.size(); }
+    bool rackMatches (int i) const
+    {
+        if (i < fxpresets::count) { for (int m = 0; m < fxpresets::moduleCount; ++m) if (! modMatches (m, fxpresets::list[i].mod[m])) return false; return true; }
+        const auto& e = urack[(size_t) (i - fxpresets::count)];
+        for (int m = 0; m < fxpresets::moduleCount; ++m)
+            for (int k2 = 0; k2 < fxpresets::modules[m].nk; ++k2)
+            {
+                const char* key = fxpresets::modules[m].keys[k2]; double v = defOf (key);
+                for (auto& kv : e.p) if (kv.first == key) v = kv.second;
+                if (! near (ctx.get (key), v)) return false;
+            }
+        return true;
+    }
+    void updateMatches()
+    {
+        for (int m = 0; m < fxpresets::moduleCount; ++m) { modMatch[(size_t) m] = findMod (m); if (modMatch[(size_t) m] >= 0) modIdx[(size_t) m] = modMatch[(size_t) m]; }
+        rackMatch = -1; if (rack < rackCount() && rackMatches (rack)) rackMatch = rack; else for (int i = 0; i < rackCount(); ++i) if (rackMatches (i)) { rackMatch = i; break; }
+        if (rackMatch >= 0) rack = rackMatch;
+    }
+    juce::String modEntryName (int m, int idx) const
+    {
+        const auto& mod = fxpresets::modules[m];
+        return idx < mod.np ? juce::String (mod.presets[idx].name) : juce::String::fromUTF8 ("\xE2\x98\x85 ") + umod[(size_t) m][(size_t) (idx - mod.np)].name;
+    }
+    juce::String rackEntryName (int i) const { return i < fxpresets::count ? juce::String (fxpresets::list[i].name) : juce::String::fromUTF8 ("\xE2\x98\x85 ") + urack[(size_t) (i - fxpresets::count)].name; }
+    juce::String rackEntryCat (int i) const { return i < fxpresets::count ? juce::String (fxpresets::list[i].cat) : (urack[(size_t) (i - fxpresets::count)].cat.isEmpty() ? juce::String ("MINE") : urack[(size_t) (i - fxpresets::count)].cat); }
+    juce::String modName (int m, bool narrow) const
+    {
+        const int i = modMatch[(size_t) m]; if (i >= 0) return modEntryName (m, i);
+        return narrow ? "Custom" : "Custom (unsaved)";
+    }
+    juce::String rackText() const
+    {
+        if (rackMatch < 0) return "Custom (unsaved)   CLICK TO SAVE";
+        return rackEntryName (rackMatch) + "   " + rackEntryCat (rackMatch) + " \xc2\xb7 " + juce::String (rackMatch + 1) + "/" + juce::String (rackCount());
+    }
     void applyMod (int m, int idx)
     {
-        const auto& mod = fxpresets::modules[m]; idx = (idx % mod.np + mod.np) % mod.np; modIdx[(size_t) m] = idx;
-        const auto& pr = mod.presets[idx]; int n; const auto* t = paramTable (n);
-        for (int i = 0; i < mod.nk; ++i)
-        {
-            const char* key = mod.keys[i]; double v = 0;
-            for (int j = 0; j < n; ++j) if (! std::strcmp (t[j].id, key)) v = t[j].def;
-            for (int j = 0; j < pr.n; ++j) if (! std::strcmp (pr.kv[j].id, key)) v = pr.kv[j].v;
-            ctx.set (key, v);
-        }
-        repaint();
+        const auto& mod = fxpresets::modules[m]; const int n = modCount (m); idx = (idx % n + n) % n; modIdx[(size_t) m] = idx;
+        for (int i = 0; i < mod.nk; ++i) ctx.set (mod.keys[i], modValue (m, idx, mod.keys[i]));
+        if (m == 1 && eq) eq->select (-1);
+        matchTick = 0; repaint();
     }
     void applyRack (int i)
     {
-        rack = (i % fxpresets::count + fxpresets::count) % fxpresets::count;
-        for (int m = 0; m < fxpresets::moduleCount; ++m) applyMod (m, fxpresets::list[rack].mod[m]);
-        ctx.toast (juce::String ("FX rack: ") + fxpresets::list[rack].name);
+        const int n = rackCount(); rack = (i % n + n) % n;
+        if (rack < fxpresets::count) { for (int m = 0; m < fxpresets::moduleCount; ++m) applyMod (m, fxpresets::list[rack].mod[m]); }
+        else
+        {
+            const auto& e = urack[(size_t) (rack - fxpresets::count)];
+            for (int m = 0; m < fxpresets::moduleCount; ++m)
+                for (int k2 = 0; k2 < fxpresets::modules[m].nk; ++k2) { const char* key = fxpresets::modules[m].keys[k2]; double v = defOf (key); for (auto& kv : e.p) if (kv.first == key) v = kv.second; ctx.set (key, v); }
+            if (eq) eq->select (-1);
+        }
+        matchTick = 0; ctx.toast ("FX rack: " + rackEntryName (rack));
     }
+    std::vector<std::pair<juce::String, double>> currentValues (int m) const
+    {
+        std::vector<std::pair<juce::String, double>> out; const auto& mod = fxpresets::modules[m];
+        for (int i = 0; i < mod.nk; ++i) out.push_back ({ mod.keys[i], ctx.get (mod.keys[i]) });
+        return out;
+    }
+    void askName (const juce::String& title, const juce::String& def, std::function<void (juce::String)> ok)
+    {
+        auto* aw = new juce::AlertWindow (title, "Name (up to 28 letters)", juce::MessageBoxIconType::NoIcon, this);
+        aw->addTextEditor ("n", def); aw->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey)); aw->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        aw->enterModalState (true, juce::ModalCallbackFunction::create ([aw, ok] (int r)
+        {
+            if (r != 1) return; const auto t = aw->getTextEditorContents ("n").trim().substring (0, 28);
+            if (t.isNotEmpty()) ok (t);
+        }), true);
+    }
+    void askDelete (const juce::String& name, std::function<void()> ok)
+    {
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "Delete preset", "Delete your preset \"" + name + "\"? This cannot be undone.", "DELETE", "CANCEL", this,
+            juce::ModalCallbackFunction::create ([ok] (int r) { if (r == 1) ok(); }));
+    }
+    // your own presets: SAVE AS NEW for anything; SAVE CHANGES, RENAME and DELETE only on your own (factory presets stay as they are)
+    void modMenu (int m, juce::Component* target)
+    {
+        juce::PopupMenu pm; const int n = modCount (m), cur = modMatch[(size_t) m], sel = modIdx[(size_t) m], np = fxpresets::modules[m].np;
+        for (int i = 0; i < n; ++i) pm.addItem (i + 1, modEntryName (m, i), true, i == cur);
+        pm.addSeparator(); pm.addItem (1000, "+ SAVE AS NEW...");
+        const bool mine = sel >= np && sel < n;
+        if (mine) { const auto nm = umod[(size_t) m][(size_t) (sel - np)].name; pm.addItem (1001, "SAVE CHANGES TO \"" + nm + "\""); pm.addItem (1002, "RENAME \"" + nm + "\"..."); pm.addItem (1003, "DELETE \"" + nm + "\""); }
+        juce::Component::SafePointer<FxPage> sp (this);
+        pm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target).withMinimumWidth (220), [sp, m, sel, np] (int r)
+        {
+            if (sp == nullptr || r <= 0) return; auto& P = *sp;
+            if (r < 1000) { P.applyMod (m, r - 1); return; }
+            if (r == 1000) { P.askName ("SAVE " + juce::String (fxpresets::modules[m].id).toUpperCase() + " PRESET", "My preset", [sp, m] (juce::String nm) { if (sp == nullptr) return; sp->umod[(size_t) m].push_back ({ nm, {}, sp->currentValues (m) }); sp->modIdx[(size_t) m] = sp->modCount (m) - 1; sp->saveUser(); sp->ctx.toast ("Saved " + nm); }); return; }
+            auto& e = P.umod[(size_t) m][(size_t) (sel - np)];
+            if (r == 1001) { e.p = P.currentValues (m); P.saveUser(); P.ctx.toast ("Updated " + e.name); }
+            if (r == 1002) P.askName ("RENAME", e.name, [sp, m, sel, np] (juce::String nm) { if (sp == nullptr) return; sp->umod[(size_t) m][(size_t) (sel - np)].name = nm; sp->saveUser(); });
+            if (r == 1003) P.askDelete (e.name, [sp, m, sel, np] { if (sp == nullptr) return; auto& v = sp->umod[(size_t) m]; v.erase (v.begin() + (sel - np)); sp->modIdx[(size_t) m] = 0; sp->saveUser(); sp->ctx.toast ("Deleted"); });
+        });
+    }
+    void rackMenu()
+    {
+        juce::PopupMenu pm; const int n = rackCount(), np = fxpresets::count, sel = rack;
+        for (int i = 0; i < n; ++i) pm.addItem (i + 1, rackEntryName (i) + "   (" + rackEntryCat (i) + ")", true, i == rackMatch);
+        pm.addSeparator(); pm.addItem (1000, "+ SAVE AS NEW...");
+        const bool mine = sel >= np && sel < n;
+        if (mine) { const auto nm = urack[(size_t) (sel - np)].name; pm.addItem (1001, "SAVE CHANGES TO \"" + nm + "\""); pm.addItem (1002, "RENAME \"" + nm + "\"..."); pm.addItem (1003, "DELETE \"" + nm + "\""); }
+        juce::Component::SafePointer<FxPage> sp (this);
+        pm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rackBar).withMinimumWidth (330), [sp, sel, np] (int r)
+        {
+            if (sp == nullptr || r <= 0) return; auto& P = *sp;
+            auto all = [sp] { std::vector<std::pair<juce::String, double>> v; for (int m = 0; m < fxpresets::moduleCount; ++m) for (auto& kv : sp->currentValues (m)) v.push_back (kv); return v; };
+            if (r < 1000) { P.applyRack (r - 1); return; }
+            if (r == 1000) { P.askName ("SAVE RACK PRESET", "My rack", [sp, all] (juce::String nm) { if (sp == nullptr) return; sp->urack.push_back ({ nm, "MINE", all() }); sp->rack = sp->rackCount() - 1; sp->saveUser(); sp->ctx.toast ("Saved rack " + nm); }); return; }
+            auto& e = P.urack[(size_t) (sel - np)];
+            if (r == 1001) { e.p = all(); P.saveUser(); P.ctx.toast ("Updated " + e.name); }
+            if (r == 1002) P.askName ("RENAME", e.name, [sp, sel, np] (juce::String nm) { if (sp == nullptr) return; sp->urack[(size_t) (sel - np)].name = nm; sp->saveUser(); });
+            if (r == 1003) P.askDelete (e.name, [sp, sel, np] { if (sp == nullptr) return; sp->urack.erase (sp->urack.begin() + (sel - np)); sp->rack = 0; sp->saveUser(); sp->ctx.toast ("Deleted"); });
+        });
+    }
+    // EQ band window: a click anywhere outside it closes it (Settings can turn that off)
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! win || ! win->isVisible() || ! ctx.proc.eqClose || ! isShowing()) return;
+        auto* c = e.eventComponent; if (c == nullptr) return;
+        if (c == win.get() || win->isParentOf (c) || c == eq.get() || eq->isParentOf (c)) return;
+        if (getTopLevelComponent() != c->getTopLevelComponent()) return;   // popup menus and alert windows
+        hideWindow();
+    }
+    ~FxPage() override { juce::Desktop::getInstance().removeGlobalMouseListener (this); }
+    juce::Point<int> winUser { -1, -1 };
 
     void paint (juce::Graphics& g) override
     {
@@ -256,20 +427,26 @@ private:
         }
         void delay (juce::Graphics& g, float W, float H)
         {
-            static const double divs[] = { 0.25, 0.5, 0.75, 1, 1.5, 2 }; static const char* dn[] = { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2" };
-            const int di = juce::jlimit (0, 5, (int) std::round (get ("dlyDiv"))); const double bpm = pg.ctx.proc.hostBpm.load(), ms = std::min (3.0, divs[di] * 60 / bpm) * 1000, fb = 0.9 * get ("dlyFb"), mix = get ("dlyMix");
-            const bool pong = (int) std::round (get ("dlyType")) == 2; const float span = 2000.f;
+            static const double divs[] = { 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16 }; static const char* dn[] = { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2", "1 bar", "2 bars", "4 bars" };
+            static const double grid[] = { 0, 0, 1, 4, 8, 16 }; static const char* rn[] = { "", "  clear: note", "  clear: beat", "  clear: bar", "  clear: 2 bars", "  clear: 4 bars" };
+            const int di = juce::jlimit (0, 8, (int) std::round (get ("dlyDiv"))), ri = juce::jlimit (0, 5, (int) std::round (get ("dlyRst"))); const bool fr = get ("dlySync") > 0.5;
+            const double bpm = pg.ctx.proc.hostBpm.load(), ms = fr ? juce::jlimit (1.0, 4000.0, get ("dlyMs")) : std::min (16.0, divs[di] * 60 / bpm) * 1000, fb = 0.9 * get ("dlyFb"), mix = get ("dlyMix");
+            const double gms = grid[ri] * 60000 / bpm;
+            const bool pong = (int) std::round (get ("dlyType")) == 2; const float span = (float) std::max (2000.0, std::min (8.0 * ms, 16000.0));
             g.setColour (juce::Colours::white.withAlpha (.08f)); g.drawLine (6, H / 2, W - 6, H / 2);
             g.setColour (col::ice); g.setFont (bold (8.f)); g.drawText ("L", 4, 4, 10, 10, juce::Justification::left, false); g.drawText ("R", 4, (int) H - 14, 10, 10, juce::Justification::left, false);
             double a = 1; for (int i = 1; i < 40; ++i)
             {
                 const float x = 14 + (float) (i * ms / span) * (W - 20); if (x > W - 6) break;
                 const bool right = pong ? (i % 2 == 0) : false; const float h = (float) a * (H / 2 - 8);
-                g.setColour (col::orange.withAlpha ((float) (0.25 + 0.75 * mix))); g.fillRect (x - 2, right ? H / 2 + 2 : H / 2 - 2 - h, 4.f, h);
+                const bool cleared = gms > 0 && i * ms >= gms;   // echoes after a CLEAR are greyed out
+                g.setColour (col::orange.withAlpha ((float) (0.25 + 0.75 * mix) * (cleared ? 0.15f : 1.f))); g.fillRect (x - 2, right ? H / 2 + 2 : H / 2 - 2 - h, 4.f, h);
                 if (! pong) g.fillRect (x - 2, H / 2 + 2, 4.f, h * .9f);
                 a *= fb; if (a < 0.02) break;
             }
-            g.setColour (col::ice); g.drawText (juce::String ((int) std::round (ms)) + " ms " + dn[di], 0, (int) H - 14, (int) W - 8, 10, juce::Justification::right, false);
+            if (gms > 0 && gms < span) { const float cx = 14 + (float) (gms / span) * (W - 20); g.setColour (col::pink.withAlpha (.8f)); const float dl[] = { 3.f, 3.f }; g.drawDashedLine ({ cx, 4.f, cx, H - 16 }, dl, 2); g.setFont (bold (7.f)); g.drawText ("CLEAR", (int) cx - 20, (int) H - 13, 40, 9, juce::Justification::centred, false); }
+            g.setFont (bold (8.f)); g.setColour (col::ice);
+            g.drawText ((ms < 1000 ? juce::String ((int) std::round (ms)) + " ms " : juce::String (ms / 1000, 2) + " s ") + (fr ? juce::String ("FREE") : juce::String (dn[di])) + rn[ri], 0, (int) H - 14, (int) W - 8, 10, juce::Justification::right, false);
         }
         void reverb (juce::Graphics& g, float W, float H)
         {
@@ -425,6 +602,8 @@ private:
             setSize (262, 262);
             auto* onB = chip ({ 138, 6, 50, 20 }, "ON", col::teal); onB->text = [this] { return juce::String (g ("on") > 0.5 ? "ON" : "OFF"); }; onB->on = [this] { return g ("on") > 0.5; }; onB->click = [this] { s ("on", g ("on") > 0.5 ? 0 : 1); };
             auto* rm = chip ({ 194, 6, 58, 20 }, "REMOVE", col::pink); rm->click = [this] { s ("on", 0); pg.eq->select (-1); };
+            auto* cx = chip ({ 112, 6, 22, 20 }, juce::String::fromUTF8 ("\xC3\x97"), col::ice); cx->click = [this] { pg.hideWindow(); }; cx->getProperties().set ("noplate", true);
+            pg.ctx.tip (*cx, "Close this window (the band stays). Drag the title to move the window.");
             struct T { int t; const char* tx; int x, y; };
             for (const auto& t : { T { 3, "HPF", 8, 32 }, T { 1, "LOW SH", 70, 32 }, T { 0, "PEAK", 132, 32 }, T { 5, "NOTCH", 194, 32 }, T { 6, "FORMANT", 8, 56 }, T { 2, "HIGH SH", 70, 56 }, T { 4, "LPF", 132, 56 } })
             { auto* ch = chip ({ t.x, t.y, 58, 20 }, t.tx, typeCol (t.t)); const int tt = t.t; ch->on = [this, tt] { return ty() == tt; }; ch->click = [this, tt] { s ("ty", tt); }; }
@@ -454,7 +633,14 @@ private:
             gr.setColour (typeCol (ty())); gr.setFont (bold (10.f)); gr.drawText ("BAND " + juce::String (n() + 1) + "  " + tn[juce::jlimit (0, 6, ty())], 10, 9, 128, 14, juce::Justification::left, false);
             gr.setColour (col::rose); gr.setFont (bold (7.5f)); gr.drawText ("SATURATION (ONLY WHAT THE BAND PASSES)", 10, 170, 250, 10, juce::Justification::left, false);
         }
-        void mouseDown (const juce::MouseEvent&) override {}
+        juce::Point<int> dragFrom; bool dragging = false;   // drag the title strip to move the window; it stays there until the editor closes
+        void mouseDown (const juce::MouseEvent& e) override { dragging = e.y < 30 && e.x < 110; dragFrom = getPosition(); }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! dragging) return; auto p = dragFrom + e.getOffsetFromDragStart();
+            p = { juce::jlimit (0, 1380 - 262, p.x), juce::jlimit (90, 700 - 262, p.y) }; setTopLeftPosition (p); pg.winUser = p;
+        }
+        juce::MouseCursor getMouseCursor() override { return getMouseXYRelative().y < 30 && getMouseXYRelative().x < 110 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor; }
     };
     std::unique_ptr<BandWindow> win;
 public:
@@ -462,7 +648,7 @@ public:
     {
         const int s = eq->sel; if (s < 0) { win->setVisible (false); return; }
         const float x = 260 + EqEditor::fx (ctx.get (k (s + 1, "f"))); const int left = x < 260 + 586 / 2 ? (int) x + 22 : (int) x - 284;
-        win->setTopLeftPosition (juce::jlimit (250, 858 - 262 - 4, left), 158 + 48); win->setVisible (true); win->toFront (false); win->refresh();
+        if (winUser.x >= 0) win->setTopLeftPosition (winUser); else win->setTopLeftPosition (juce::jlimit (250, 858 - 262 - 4, left), 158 + 48); win->setVisible (true); win->toFront (false); win->refresh();
     }
     void hideWindow() { if (eq) eq->select (-1); }
 };

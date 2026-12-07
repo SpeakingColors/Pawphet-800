@@ -74,7 +74,9 @@ inline Spec specFor (const ParamInfo& pi)
         const bool isBool = p.isInt && p.mn == 0 && p.mx == 1;
         return { id, n.c_str(), isBool ? Kind::Bool : p.isInt ? Kind::Int : Kind::Float, p.mn, p.mx, d };
     }
-    if (! std::strcmp (id, "dlyDiv"))   return { id, "Delay Time", Kind::Int, 0, 5, d };
+    if (! std::strcmp (id, "dlyDiv"))   return { id, "Delay Time", Kind::Int, 0, 8, d };
+    if (! std::strcmp (id, "dlySync"))  return { id, "Delay Free Time", Kind::Bool, 0, 1, d };
+    if (! std::strcmp (id, "dlyRst"))   return { id, "Delay Clear On", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "vmode"))    return { id, "Voice Mode", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "lfoShape")) return { id, "LFO Shape", Kind::Int, 0, 5, d };
     if (! std::strcmp (id, "lfoMode"))  return { id, "LFO Mode", Kind::Int, 0, 2, d };

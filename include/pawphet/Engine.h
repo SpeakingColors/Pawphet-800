@@ -54,7 +54,7 @@ struct Voice
     double note = 60, key = 60, vel = 1, pitch = 60, target = 60;
     long long age = 0;
     double pA = 0, pB = 0, triA = 0, triB = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, fe = 0, fst = 0, ae = 0, ast = 0;
-    double lA[3] {}, lB[3] {}, tA[3] {}, tB[3] {};
+    double lA[7] {}, lB[7] {}, tA[7] {}, tB[7] {};
     double fade = 1, fadeStep = 0, det = 0, pan = 0, dRnd = 0, cutRnd = 0, uniRnd = 0, g = 0;
     double tolA = 0, tolB = 0, tolT = 0, jit = 0, lpA = 0, lpB = 0, aPend = 0, bLast = 0, onT = 1e9;
     double me = 0, mst = 0, nRnd = 0, dcA = 0, dcB = 0;   // mod envelope, per-note random, FM DC blockers
@@ -144,6 +144,7 @@ public:
     int os = 4;
     double sr = 44100;
     Fx fx; double fxL[16] = {}, fxR[16] = {};
+    void setSongBeat (double b) { fx.beat = b; }   // host song position in beats (quarter notes)
 
 private:
     static bool isSmooth (const char* k)
@@ -181,6 +182,7 @@ private:
 
     void play (int n, double vel)
     {
+        fx.noteRst = true;   // delay CLEAR ON NOTE (arp and seq notes count too)
         if ((int) P.lfoMode == 2) lfoPh = 0;
         if ((int) P.lfo2Mode == 2) lfo2Ph = 0;
         const int mode = (int) P.vmode;
@@ -265,7 +267,7 @@ private:
             v.pitch = glide ? (hasLast ? lastNote : note) : note;
             v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.me = 0; v.triA = 0; v.triB = 0;
             v.pA = rand(); v.pB = rand();
-            for (int l = 0; l < 3; ++l)
+            for (int l = 0; l < 7; ++l)
             {
                 v.lA[l] = std::fmod (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1), 1.0);
                 v.lB[l] = std::fmod (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1), 1.0);
@@ -343,7 +345,7 @@ private:
     std::vector<int> seqSteps; int seqPos = 0, seqT = 0, seqNote = -1, arpPos = 0, arpT = 0, arpNote = -1;
     bool hasLast = false; double lastNote = 60; double wasStereo = 0;
     std::vector<float> fir, bufL, bufR; int firN = 0, bpos = 0;
-    double lr[3] {}, lg[3] {}, lw[3] {}, lrv[3] {};
+    double lr[7] {}, lg[7] {}, lw[7] {}, lrv[7] {};
     double mixL[128] {}, mixR[128] {};
 };
 
@@ -399,14 +401,14 @@ inline void Engine::sub (float* L, float* R, int i0, int m)
     const bool pmDestA = p.pmDestA != 0, pmDestF = p.pmDestF != 0, pmDestM = p.pmDestM != 0;
     const double kDc = 1 - std::exp (-2 * M_PI * 4 / fsOS);
     const double piOS = M_PI / fsOS, velS = p.velSens, kSlew = 1 - std::exp (-2 * M_PI * 16000 / fsOS);
-    const int NLt = std::min (3, std::max (0, (int) std::lround (p.layers) - 1));
+    const int NLt = std::min (7, std::max (0, (int) std::lround (p.layers) - 1));
     const double dc = 4 + s.uniDetune * 36;
-    double ex[5]; int nex = 0;
+    double ex[10]; int nex = 0;
     if (p.layerOct != 0) ex[nex++] = 1200 + dc * 0.5;
     if (p.layerSub != 0) ex[nex++] = -1200 - dc * 0.5;
-    ex[nex++] = dc; ex[nex++] = -dc; ex[nex++] = dc * 2;
+    ex[nex++] = dc; ex[nex++] = -dc; ex[nex++] = dc * 2; ex[nex++] = -dc * 2; ex[nex++] = dc * 1.5; ex[nex++] = -dc * 1.5; ex[nex++] = dc * 0.5; ex[nex++] = -dc * 0.5;
     int NL = 0; double w2s = 0;
-    for (int l = 0; l < 3; ++l)
+    for (int l = 0; l < 7; ++l)
     {
         lg[l] += ((l < NLt ? 1 : 0) - lg[l]) * sm; if (lg[l] < 0.0005 && l >= NLt) lg[l] = 0;
         lr[l] = exp2f_ (ex[l] / 1200); lw[l] = 0.8 * lg[l]; w2s += lw[l] * lw[l]; if (lg[l] > 0) NL = l + 1;

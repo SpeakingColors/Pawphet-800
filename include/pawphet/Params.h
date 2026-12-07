@@ -13,7 +13,7 @@
   X(bPW,0.38) X(bSaw,0) X(bTri,0) X(bPulse,1) X(bKbd,1) X(bFine,0.07) X(bOct,0) X(mixA,0.62) X(mixB,0.5) X(mixN,0) X(cutoff,0.58) X(res,0.3) \
   X(envAmt,0.36) X(kbd,0.5) X(fA,0.3) X(fD,0.52) X(fS,0.35) X(fR,0.5) X(aA,0.18) X(aD,0.45) X(aS,0.75) X(aR,0.58) X(volume,0.7) X(trim,0) X(poly,32) \
   X(tune,0) X(velSens,0.55) X(os,4) X(drive,0) X(trans,0) X(fuzz,0) X(drvMix,1) X(choMix,0) X(choRate,0.35) X(choDepth,0.5) X(dlyMix,0) X(dlyDiv,1) \
-  X(dlyFb,0.35) X(dlyTone,0.6) X(dlyType,2) X(dlyShift,0) X(dlyShim,0) X(dlyWide,0) X(dlyDuck,0) X(dlyMod,0) X(revMix,0) X(revType,1) X(revSize,1) \
+  X(dlyFb,0.35) X(dlyTone,0.6) X(dlyType,2) X(dlyShift,0) X(dlyShim,0) X(dlyWide,0) X(dlyDuck,0) X(dlyMod,0) X(dlySync,0) X(dlyMs,400) X(dlyRst,0) X(revMix,0) X(revType,1) X(revSize,1) \
   X(revDecay,0.6) X(revDamp,6000) X(revPre,10) X(revMod,0.5) X(revColor,0) X(revShift,12) X(revShim,0) X(revShift2,7) X(revShim2,0) X(revHp,20) \
   X(revLp,20000) X(revLevel,1) X(lexMix,0) X(lexMode,0) X(lexBass,1) X(lexXover,500) X(lexShape,0.5) X(lexSpread,0.5) X(lexDiff,0.7) X(lexSpin,0.5) \
   X(lexWander,0.5) X(lexEarly,0.5) X(opMode,0) X(opPr,22) X(opGn,50) X(opMix,0) X(ottAmt,0) X(dmMix,0) X(dmAmt,0.5) X(dmB1,1) X(dmB2,1) X(dmB3,1) \

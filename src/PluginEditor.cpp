@@ -74,11 +74,11 @@ struct PawphetEditor::Content : juce::Component, private juce::Timer
         static const char* vm[] = { "POLY", "MONO", "LEGATO", "UNISON", "STACK", "CHORD" };
         for (int i = 0; i < 6; ++i)
             cell ({ 30 + (i % 3) * 50, 306 + (i / 3) * 19, 46, 16 }, [i] { return juce::String (vm[i]); }, [this, i] { return (int) get ("vmode") == i; }, [this, i] { setVM (i); }, layout::voiceModeTips[i], 8.f);
-        const int xs[] = { 2, 4, 8, 16 };
-        for (int i = 0; i < 4; ++i)
+        const int xs[] = { 2, 4, 8, 16, 32 };
+        for (int i = 0; i < 5; ++i)
         {
             const int n = xs[i];
-            auto* c = cell ({ 30 + i * 37, 343, 33, 16 }, [n] { return juce::String (n) + "x"; }, [this, n] { const int v = (int) get ("vmode"); return (v == 3 || v == 4) && (int) std::round (get ("uniVoices")) == n; },
+            auto* c = cell ({ 30 + i * 30, 343, 27, 16 }, [n] { return juce::String (n) + "x"; }, [this, n] { const int v = (int) get ("vmode"); return (v == 3 || v == 4) && (int) std::round (get ("uniVoices")) == n; },
                 [this, n] { if ((int) get ("vmode") != 4) setVM (4); set ("uniVoices", n); set ("layers", n <= 2 ? 2 : n <= 4 ? 3 : 4); toast (stackMsg()); },
                 "Stack " + juce::String (n) + "x. " + juce::String (n) + " voices on every note. Quick setting for the Voices knob, which also works for Unison.", 8.f);
             c->offCol = col::ice; (void) c;

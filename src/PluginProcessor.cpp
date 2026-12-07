@@ -44,6 +44,9 @@ void PawphetProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
             if (auto b = pos->getBpm()) { if (*b > 20 && *b < 400) hostBpm = *b; }
+    if (auto* ph = getPlayHead())   // delay CLEAR ON beat or bar follows the host bars while it plays
+        if (auto pos = ph->getPosition())
+            if (pos->getIsPlaying()) if (auto q = pos->getPpqPosition()) engine.setSongBeat (*q);
     engine.set ("bpm", hostBpm.load());
 
     const bool rec = recordSteps.load();
@@ -146,7 +149,7 @@ void PawphetProcessor::getStateInformation (juce::MemoryBlock& dest)
     state.setProperty ("stateVersion", 2, nullptr);
     state.setProperty ("pbank", cur.bank, nullptr); state.setProperty ("pnum", cur.num, nullptr);
     state.setProperty ("pname", cur.name, nullptr); state.setProperty ("pcat", cur.cat, nullptr);
-    state.setProperty ("ew", editorW.load(), nullptr); state.setProperty ("tips", showTips, nullptr); state.setProperty ("eyes", showEyes, nullptr);
+    state.setProperty ("ew", editorW.load(), nullptr); state.setProperty ("tips", showTips, nullptr); state.setProperty ("eyes", showEyes, nullptr); state.setProperty ("eqc", eqClose, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -166,7 +169,7 @@ void PawphetProcessor::setStateInformation (const void* data, int size)
     cur.name = vt.getProperty ("pname", "").toString(); cur.cat = vt.getProperty ("pcat", "").toString();
     if (cur.name.isEmpty()) if (auto* e = store.find (cur.bank, cur.num)) { cur.name = e->name; cur.cat = e->cat; }
     editorW = juce::jlimit (640, 3200, (int) vt.getProperty ("ew", 1200));
-    showTips = (bool) vt.getProperty ("tips", true); showEyes = (bool) vt.getProperty ("eyes", true);
+    showTips = (bool) vt.getProperty ("tips", true); showEyes = (bool) vt.getProperty ("eyes", true); eqClose = (bool) vt.getProperty ("eqc", true);
 }
 }
 

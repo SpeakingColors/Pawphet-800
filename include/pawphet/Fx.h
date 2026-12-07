@@ -30,6 +30,11 @@ struct PDL
     PDL() = default;
     explicit PDL (int max) : buf ((size_t) max + 4, 0.0f) {}
     void clear() { std::fill (buf.begin(), buf.end(), 0.0f); }
+    void keepRecent (int K)
+    {
+        const int n = (int) buf.size(); K = std::min (K, n); const int s = (w - K + n) % n;
+        if (s <= w) { std::fill (buf.begin(), buf.begin() + s, 0.0f); std::fill (buf.begin() + w, buf.end(), 0.0f); } else std::fill (buf.begin() + w, buf.begin() + s, 0.0f);
+    }
     void push (double x) { buf[(size_t) w] = (float) x; w = (w + 1) % (int) buf.size(); }
     double read (double d) const
     {
@@ -204,6 +209,7 @@ public:
         buf.push (x); phase += (1 - ratio) / win; phase -= std::floor (phase); double p2 = phase + 0.5; p2 -= std::floor (p2);
         return head (phase) + head (p2);
     }
+    void clearBuf() { buf.clear(); }
 private:
     double head (double ph) const { double w = std::sin (PI_ * ph); w *= w; return w * buf.read (std::max (1.0, ph * win + 1)); }
     double win; PDL buf; double phase = 0;
@@ -215,14 +221,22 @@ struct DlyP { double timeMs = 450, feedback = 0.35, shiftSemis = 0, dampHz = 500
 class ShimDelay
 {
 public:
-    explicit ShimDelay (double sr_) : sr (sr_), dl { PDL ((int) std::trunc (3.2 * sr_)), PDL ((int) std::trunc (3.2 * sr_)) }, ps { PShift (sr_, 60), PShift (sr_, 60) }
+    explicit ShimDelay (double sr_) : sr (sr_), dl { PDL ((int) std::trunc (16.2 * sr_)), PDL ((int) std::trunc (16.2 * sr_)) }, ps { PShift (sr_, 60), PShift (sr_, 60) }
     {
         static const double DF[3] = { 0.0051, 0.0079, 0.0113 };
         for (int c = 0; c < 2; ++c) for (int i = 0; i < 3; ++i) dif[c][i] = PAP ((int) std::trunc (DF[i] * sr_));
         for (int k = 0; k < 8; ++k) { rng[k] = 0x9E3779B9u * (uint32_t) (k + 3); ph[k] = k / 8.0; a[k] = rnd (k); b[k] = rnd (k); }
     }
+    // CLEAR ON (note, beat, bar...): fade the echoes out over 4 ms, then wipe everything older than the fade
+    void reset() { if (rc < 0) rc = std::max (1, (int) std::lround (0.004 * sr)); }
     void process (double inL, double inR, const DlyP& p)
     {
+        if (rc >= 0)
+        {
+            rg = std::max (0.0, rg - 1 / (0.004 * sr));
+            if (--rc <= 0) { const int K = (int) std::lround (0.004 * sr) + 2; dl[0].keepRecent (K); dl[1].keepRecent (K); lp[0] = lp[1] = sm[0] = sm[1] = 0; ps[0].clearBuf(); ps[1].clearBuf(); rc = -1; rg = 0; }
+        }
+        else if (rg < 1) rg = std::min (1.0, rg + 1 / (0.004 * sr));
         const double twoPi = 6.2831853; const double ratio = std::pow (2.0, p.shiftSemis / 12), damp = p.hold ? 0 : std::exp (-twoPi * p.dampHz / sr);
         const double dry[2] = { inL, inR }; double inn[2] = { inL, inR }, out[2] = { 0, 0 }, fb[2] = { 0, 0 }, d2[2] = { 0, 0 }, dv[2] = { 0, 0 }, mt[2] = { 0, 0 };
         const bool tape = p.type == 1, pong = p.type == 2, chor = p.type == 3, rev = p.type == 4;
@@ -261,7 +275,7 @@ public:
             }
             else d = dl[c].read (t);
             lp[c] = d * (1 - damp) + lp[c] * damp; if (smearEff > 0.001) { sm[c] += ks * (lp[c] - sm[c]); lp[c] = sm[c]; }
-            const double shifted = ps[c].tick (lp[c], ratio); fb[c] = (lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback;
+            const double shifted = ps[c].tick (lp[c], ratio); fb[c] = (lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback * rg;
             if (p.tap2 > 0) d2[c] = p.tap2 * dl[c].read (std::min (maxD, std::max (2.0, base * p.tap2Ratio)));
             if (nv > 1)
             {
@@ -274,7 +288,7 @@ public:
         for (int c = 0; c < 2; ++c)
         {
             double x = inn[c]; if (p.diffusion > 0) { const double g = 0.15 + 0.5 * p.diffusion; for (auto& ap : dif[c]) x = ap.tick (x, g); }
-            dl[c].push (x + std::tanh (fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level;
+            dl[c].push (x + std::tanh (fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level * rg;
         }
         oL = out[0]; oR = out[1];
     }
@@ -283,6 +297,7 @@ private:
     double rnd (int k) { rng[k] = lcg (rng[k]); return ((rng[k] >> 8) & 0xFFFF) / 32768.0 - 1; }
     double mod (int k) const { double t = ph[k]; t = t * t * (3 - 2 * t); return a[k] + (b[k] - a[k]) * t; }
     double sr; PDL dl[2]; PShift ps[2]; PAP dif[2][3];
+    double rg = 1; int rc = -1;
     double lp[2] {}, sm[2] {}, lfo[2] {}, revPh = 0, duckEnv = 0, duckG = 0, ph[8] {}, a[8] {}, b[8] {}; uint32_t rng[8] {};
 };
 
@@ -480,7 +495,7 @@ inline double lr4 (LRP& p, double x, int c) { return bq (p.f1, bq (p.f2, x, c, 1
 // FX parameter keys in the same order as FX_DEF in reference/engine.js; ints are stepped, the rest smoothed (12 ms)
 #define PAW_FX_KEYS(X) \
   X(drive,0) X(trans,0) X(fuzz,0) X(drvMix,0) X(choMix,0) X(choRate,0) X(choDepth,0) X(dlyMix,0) X(dlyDiv,1) X(dlyFb,0) X(dlyTone,0) X(dlyType,1) X(dlyShift,0) \
-  X(dlyShim,0) X(dlyWide,0) X(dlyDuck,0) X(dlyMod,0) X(revMix,0) X(revType,1) X(revSize,0) X(revDecay,0) X(revDamp,0) X(revPre,0) X(revMod,0) X(revColor,0) \
+  X(dlyShim,0) X(dlyWide,0) X(dlyDuck,0) X(dlyMod,0) X(dlySync,1) X(dlyMs,0) X(dlyRst,1) X(revMix,0) X(revType,1) X(revSize,0) X(revDecay,0) X(revDamp,0) X(revPre,0) X(revMod,0) X(revColor,0) \
   X(revShift,0) X(revShim,0) X(revShift2,0) X(revShim2,0) X(revHp,0) X(revLp,0) X(revLevel,0) X(lexMix,0) X(lexMode,1) X(lexBass,0) X(lexXover,0) X(lexShape,0) \
   X(lexSpread,0) X(lexDiff,0) X(lexSpin,0) X(lexWander,0) X(lexEarly,0) X(opMode,1) X(opPr,0) X(opGn,0) X(opMix,0) X(ottAmt,0) X(dmMix,0) X(dmAmt,0) X(dmB1,0) \
   X(dmB2,0) X(dmB3,0) X(dmB4,0) X(dmOut,0) \
@@ -505,7 +520,7 @@ public:
         std::fill (std::begin (eqEnv), std::end (eqEnv), 0.0); std::fill (std::begin (eqKd), std::end (eqKd), 0.0); std::fill (std::begin (eqDyn), std::end (eqDyn), 0.0);
         opEnv = opGf = opGs = opGrS = 0; opGR = 0;
         choN = (int) std::ceil (0.05 * sr); choL.assign ((size_t) choN, 0.0f); choR.assign ((size_t) choN, 0.0f); choW = 0; choPh = 0;
-        dly.reset(); rev.reset(); dTms = 0; dHold = 0; rTail = 0; dlyP = DlyP(); revS = RevS();
+        dly.reset(); rev.reset(); beat = 0; noteRst = false; dTms = 0; dHold = 0; rTail = 0; dlyP = DlyP(); revS = RevS();
         ottLo1 = mkP (130, sr, false); ottHi1 = mkP (130, sr, true); ottLo2 = mkP (2800, sr, false); ottHi2 = mkP (2800, sr, true); ottApLo = mkP (2800, sr, false); ottApHi = mkP (2800, sr, true);
         for (int b = 0; b < 3; ++b) { ottEnv[b] = 0; ottGain[b] = 0; } ottAA = 1 - std::exp (-1 / (0.002 * sr)); { const double t[3] = { 0.15, 0.09, 0.06 }; for (int b = 0; b < 3; ++b) ottAR[b] = 1 - std::exp (-1 / (t[b] * sr)); }
         static const double DM_F[3] = { 113, 1374, 8152 }, DM_ATT[4] = { 0.5, 40, 15.2, 10.7 }, DM_REL[4] = { 3.09, 120, 90, 38.86 };
@@ -556,8 +571,10 @@ public:
         const bool opOn = sk.opMix > 0.001; const double opThr = -(4 + sk.opPr * 0.4), opRatio = (int) sk.opMode == 1 ? 10 : 3, opKnee = (int) sk.opMode == 1 ? 8 : 12, opGainDb = (sk.opGn - 50) / 50 * 15, opMix = sk.opMix;
         const double opAA = 1 - std::exp (-1 / (0.002 * sr)), opAR = 1 - std::exp (-1 / (0.04 * sr)), opFA = 1 - std::exp (-1 / (0.008 * sr)), opFR = 1 - std::exp (-1 / (0.09 * sr)), opSA = 1 - std::exp (-1 / (0.035 * sr)), opSR = 1 - std::exp (-1 / (1.6 * sr));
         const double choHz = 0.1 * std::pow (30.0, sk.choRate), choInc = choHz / sr, choDepth = (0.0008 + 0.0038 * sk.choDepth) * sr, choBase = 0.0115 * sr; const bool choOn = choMix > 0.001;
-        static const double FX_DIVS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
-        const double beats = FX_DIVS[std::min (5, std::max (0, (int) std::round (sk.dlyDiv)))], dTarget = std::min (3.0, beats * 60 / bpm) * 1000;
+        static const double FX_DIVS[9] = { 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16 };   // 1/16 ... 1/2, 1 bar, 2 bars, 4 bars
+        static const double FX_RST[6] = { 0, 0, 1, 4, 8, 16 };                         // CLEAR ON: off, note, beat, bar, 2 bars, 4 bars
+        const double beats = FX_DIVS[std::min (8, std::max (0, (int) std::round (sk.dlyDiv)))], dTarget = (int) sk.dlySync == 1 ? std::min (16000.0, std::max (1.0, sk.dlyMs)) : std::min (16.0, beats * 60 / bpm) * 1000;
+        const int rstM = std::min (5, std::max (0, (int) std::lround (sk.dlyRst))); const double gl = FX_RST[rstM], bInc = bpm / 60 / sr;
         const bool dlOn = dlyMix > 0.001 || dHold > 0;
         if (dlOn && ! dly) { dly = std::make_unique<ShimDelay> (sr); dTms = dTarget; }
         dlyP.feedback = 0.9 * sk.dlyFb; dlyP.dampHz = 1500 * std::pow (8.0, sk.dlyTone); dlyP.mix = dlyMix; dlyP.type = (int) sk.dlyType; dlyP.shiftSemis = sk.dlyShift; dlyP.shimmerAmount = sk.dlyShim;
@@ -628,6 +645,8 @@ public:
                 l += (wl - l) * choMix * 0.7; r += (wr - r) * choMix * 0.7;
             }
             // --- delay ---
+            if (dlOn) { if (gl > 0) { if (std::floor ((beat + bInc) / gl) != std::floor (beat / gl)) dly->reset(); } else if (rstM == 1 && noteRst) dly->reset(); }
+            noteRst = false; beat += bInc;
             if (dlOn) { dTms += (dTarget - dTms) * 0.0006; dlyP.timeMs = dTms; dly->process (l, r, dlyP); l = dly->oL; r = dly->oR; dHold = dlyMix > 0.001 ? sr * 8 : std::max (0.0, dHold - 1); }
             // --- reverb ---
             if (rvOn) { rev->process (l, r, revS); l = rev->oL; r = rev->oR; }
@@ -706,7 +725,10 @@ private:
     double eqZ[EQ_N * 8] {}, eqD[EQ_N * 4] {}, eqS[EQ_N * 4] {}, eqXp[EQ_N * 2] {}, eqDc[EQ_N * 2] {}, eqPi[EQ_N * 2] {}, eqPo[EQ_N * 2] {}, eqMg[EQ_N * 2] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, eqEnv[EQ_N] {}, eqKd[EQ_N] {};
     double opEnv = 0, opGf = 0, opGs = 0, opGrS = 0;
     int choN = 1; std::vector<float> choL, choR; int choW = 0; double choPh = 0;
-    std::unique_ptr<fxd::ShimDelay> dly; std::unique_ptr<fxd::ReverbUnit> rev; double dTms = 0, dHold = 0, rTail = 0; fxd::DlyP dlyP; fxd::RevS revS;
+    std::unique_ptr<fxd::ShimDelay> dly; std::unique_ptr<fxd::ReverbUnit> rev; double dTms = 0, dHold = 0, rTail = 0;
+public:
+    double beat = 0; bool noteRst = false;   // song position in beats (the processor sets it from the host); delay CLEAR ON NOTE flag
+private: fxd::DlyP dlyP; fxd::RevS revS;
     fxd::LRP ottLo1, ottHi1, ottLo2, ottHi2, ottApLo, ottApHi; double ottEnv[3] {}, ottGain[3] {}, ottAA = 0, ottAR[3] {};
     fxd::LRP dmL1, dmH1, dmL2, dmH2, dmL3, dmH3, dmA2l, dmA2h, dmA3l, dmA3h, dmA3lb, dmA3hb; double dmEnv[4] {}, dmGr[4] {}, dmAA[4] {}, dmAR[4] {};
     int la = 8; std::vector<float> limL, limR, limG, limMin; int limPos = 0; double limSum = 8, limOut = 1, relC = 0;

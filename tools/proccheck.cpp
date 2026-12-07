@@ -91,6 +91,7 @@ int main()
             ed->showPage (pg); auto img = ed->snapshot(); juce::File f (juce::String (dir) + "/editor_" + juce::String (pg) + ".png"); f.deleteFile();
             juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
         }
+        { p.loadPreset (2, 128); for (int i = 0; i < 4; ++i) ed->showPage (1); auto img = ed->snapshot(); juce::File f (juce::String (dir) + "/editor_fx_custom.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os); p.loadPreset (0, 1); }
         ed->showPage (0); ed->showBrowser(); auto img = ed->snapshot(); juce::File f (juce::String (dir) + "/editor_browser.png"); f.deleteFile();
         juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
     }

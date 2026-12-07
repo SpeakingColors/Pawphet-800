@@ -7,7 +7,7 @@ On the FX and MOD pages only the section frames and titles go into the skin; eve
 import asyncio, json, re, sys
 from playwright.async_api import async_playwright
 
-HIDE_EXACT = {'SOUND','FX','POLY','MONO','LEGATO','UNISON','STACK','CHORD','2x','4x','8x','16x','▲','▼','-inf dB','SAVE','⚙'}
+HIDE_EXACT = {'SOUND','FX','POLY','MONO','LEGATO','UNISON','STACK','CHORD','2x','4x','8x','16x','32x','▲','▼','-inf dB','SAVE','⚙'}
 HIDE_START = ['◀ BANK','ECO','SHAPE ·','MODE FREE','1 2 3','ARP UP','8 16 32']
 
 def strip(h): return re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',h or '')).replace('&lt;','<').replace('&gt;','>').strip()

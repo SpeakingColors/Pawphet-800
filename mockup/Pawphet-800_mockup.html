@@ -102,7 +102,9 @@ input[type=range]{accent-color:#FF1383;width:180px}
 // Kaiser FIR decimation, smooth-knee safety clip after the meter tap.
 // ---------- Purrrverb engines (JS port of SpeakingColors/Purrrverb src/Reverb.h; C++ copy lives in include/pawphet/PurrrReverb.h) ----------
 class PDL { constructor(max) { this.buf = new Float32Array(max + 4); this.w = 0; }
-  clear() { this.buf.fill(0); } push(x) { this.buf[this.w] = x; this.w = (this.w + 1) % this.buf.length; }
+  clear() { this.buf.fill(0); }
+  keepRecent(K) { const n = this.buf.length; K = Math.min(K, n); const s = (this.w - K + n) % n; if (s <= this.w) { this.buf.fill(0, 0, s); this.buf.fill(0, this.w, n); } else this.buf.fill(0, this.w, s); }
+  push(x) { this.buf[this.w] = x; this.w = (this.w + 1) % this.buf.length; }
   read(d) { const n = this.buf.length; let p = this.w - d; while (p < 0) p += n; const i = Math.floor(p), j = (i + 1) % n, f = p - i; return this.buf[i % n] * (1 - f) + this.buf[j] * f; }
   readInt(d) { const n = this.buf.length; return this.buf[(this.w + n - d) % n]; } capacity() { return this.buf.length - 4; } }
 class PAP { constructor(len, maxMod) { this.len = len; this.dl = new PDL(len + (maxMod || 0) + 2); }
@@ -199,13 +201,17 @@ class PShift { constructor(sr, winMs) { this.win = winMs * 0.001 * sr; this.buf 
   tick(x, ratio) { this.buf.push(x); this.phase += (1 - ratio) / this.win; this.phase -= Math.floor(this.phase); let p2 = this.phase + 0.5; p2 -= Math.floor(p2);
     const head = ph => { let w = Math.sin(Math.PI * ph); w *= w; return w * this.buf.read(Math.max(1, ph * this.win + 1)); }; return head(this.phase) + head(p2); } }
 class ShimDelay {
-  constructor(sr) { this.sr = sr; this.dl = [new PDL(Math.trunc(3.2 * sr)), new PDL(Math.trunc(3.2 * sr))]; this.ps = [new PShift(sr, 60), new PShift(sr, 60)];
+  constructor(sr) { this.sr = sr; this.dl = [new PDL(Math.trunc(16.2 * sr)), new PDL(Math.trunc(16.2 * sr))]; this.rg = 1; this.rc = -1; this.ps = [new PShift(sr, 60), new PShift(sr, 60)];
     this.dif = [0, 1].map(() => [0.0051, 0.0079, 0.0113].map(v => new PAP(Math.trunc(v * sr)))); this.lp = [0, 0]; this.sm = [0, 0]; this.lfo = [0, 0]; this.revPh = 0; this.duckEnv = 0; this.duckG = 0;
     this.rng = new Uint32Array(8); this.ph = new Float64Array(8); this.a = new Float64Array(8); this.b = new Float64Array(8);
     for (let k = 0; k < 8; k++) { this.rng[k] = Math.imul(0x9E3779B9, k + 3) >>> 0; this.ph[k] = k / 8; this.a[k] = this.rnd(k); this.b[k] = this.rnd(k); } this.oL = 0; this.oR = 0; }
+  // CLEAR ON (note, beat, bar...): fade the echoes out over 4 ms, then wipe everything older than the fade
+  reset() { if (this.rc < 0) this.rc = Math.max(1, Math.round(0.004 * this.sr)); }
   rnd(k) { this.rng[k] = pLcg(this.rng[k]); return ((this.rng[k] >>> 8) & 0xFFFF) / 32768 - 1; }
   mod(k) { let t = this.ph[k]; t = t * t * (3 - 2 * t); return this.a[k] + (this.b[k] - this.a[k]) * t; }
-  process(inL, inR, p) { const sr = this.sr, twoPi = 6.2831853; const ratio = Math.pow(2, p.shiftSemis / 12), damp = p.hold ? 0 : Math.exp(-twoPi * p.dampHz / sr);
+  process(inL, inR, p) { const sr = this.sr, twoPi = 6.2831853;
+    if (this.rc >= 0) { this.rg = Math.max(0, this.rg - 1 / (0.004 * sr)); if (--this.rc <= 0) { const K = Math.round(0.004 * sr) + 2; this.dl[0].keepRecent(K); this.dl[1].keepRecent(K); this.lp[0] = this.lp[1] = this.sm[0] = this.sm[1] = 0; this.ps[0].buf.clear(); this.ps[1].buf.clear(); this.rc = -1; this.rg = 0; } }
+    else if (this.rg < 1) this.rg = Math.min(1, this.rg + 1 / (0.004 * sr)); const ratio = Math.pow(2, p.shiftSemis / 12), damp = p.hold ? 0 : Math.exp(-twoPi * p.dampHz / sr);
     const dry = [inL, inR], inn = [inL, inR], out = [0, 0], fb = [0, 0], d2 = [0, 0], dv = [0, 0], mt = [0, 0];
     const tape = p.type === 1, pong = p.type === 2, chor = p.type === 3, rev = p.type === 4;
     if (pong) { const m = 0.5 * (inL + inR); inn[0] = m; inn[1] = 0; } if (p.hold) { inn[0] = 0; inn[1] = 0; }
@@ -222,12 +228,12 @@ class ShimDelay {
       if (rev) { const h1 = this.revPh, h2 = this.revPh + 0.5 - Math.floor(this.revPh + 0.5), w1 = Math.sin(Math.PI * h1), w2 = Math.sin(Math.PI * h2);
         d = w1 * w1 * this.dl[c].read(Math.min(maxD, Math.max(2, base * h1 + 2))) + w2 * w2 * this.dl[c].read(Math.min(maxD, Math.max(2, base * h2 + 2))); } else d = this.dl[c].read(t);
       this.lp[c] = d * (1 - damp) + this.lp[c] * damp; if (smearEff > 0.001) { this.sm[c] += ks * (this.lp[c] - this.sm[c]); this.lp[c] = this.sm[c]; }
-      const shifted = this.ps[c].tick(this.lp[c], ratio); fb[c] = (this.lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback;
+      const shifted = this.ps[c].tick(this.lp[c], ratio); fb[c] = (this.lp[c] * (1 - p.shimmerAmount) + shifted * p.shimmerAmount) * feedback * this.rg;
       if (p.tap2 > 0) d2[c] = p.tap2 * this.dl[c].read(Math.min(maxD, Math.max(2, base * p.tap2Ratio)));
       if (nv > 1) { let sum = 0, wsq = 0; for (let k = 1; k < nv; k++) { const w = Math.exp(p.slope * 1.5 * (k / nv - 0.5) * 2); sum += w * this.dl[c].read(Math.min(maxD, Math.max(2, base * k / nv + wanderS * this.mod((k * 2 + c) % 8)))); wsq += w * w; } dv[c] = 0.7 * sum / Math.sqrt(Math.max(1e-6, wsq)); } }
     const ax = Math.min(1, Math.abs(xf));
     for (let c = 0; c < 2; c++) { let x = inn[c]; if (p.diffusion > 0) { const g = 0.15 + 0.5 * p.diffusion; for (const a of this.dif[c]) x = a.tick(x, g); }
-      this.dl[c].push(x + Math.tanh(fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (this.lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level; }
+      this.dl[c].push(x + Math.tanh(fb[c] * (1 - ax) + fb[1 - c] * xf)); out[c] = dry[c] * (1 - p.mix) + (this.lp[c] + d2[c] + dv[c]) * p.mix * dg * p.level * this.rg; }
     this.oL = out[0]; this.oR = out[1]; } }
 class ReverbUnit {
   constructor(sr) { this.sr = sr; this.plate = new PlateRev(sr); this.hall = new HallRev(sr); this.velvet = new VelvetRev(sr); this.lex = new LexRev(sr); this.ps = [new PShift(sr, 80), new PShift(sr, 80)]; this.qs = [new PShift(sr, 80), new PShift(sr, 80)]; this.pp = {}; this.last = [0, 0]; this.f = new Float64Array(4); this.oL = 0; this.oR = 0; }
@@ -256,19 +262,20 @@ class ReverbUnit {
 // ---------- FX rack: Drive trio, EQ, chorus, delay, reverb (Purrrverb engines), OTT, Dance Master 2, lookahead limiter ----------
 // Everything is off by default (old sounds unchanged). Order: drive, eq, chorus, delay, reverb, ott, dance master 2, limiter.
 // Reverb and delay engines are JS ports of Purrrverb (src/Reverb.h); drive trio is ported from PurrOne.
-const FX_DIVS = [0.25, 0.5, 0.75, 1, 1.5, 2];                        // delay time in beats: 1/16, 1/8, 1/8., 1/4, 1/4., 1/2
+const FX_DIVS = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16];             // delay time in beats: 1/16, 1/8, 1/8., 1/4, 1/4., 1/2, 1 bar, 2 bars, 4 bars
+const FX_RST = [0, 0, 1, 4, 8, 16];                                  // CLEAR ON: off, note, beat, bar, 2 bars, 4 bars (grid length in beats)
 const EQ_N = 8, EQ_F0 = [30, 120, 300, 700, 1500, 3500, 8000, 16000];
 const EQ_KEYS = []; for (let n = 1; n <= EQ_N; n++) EQ_KEYS.push({ on: 'e' + n + 'on', ty: 'e' + n + 'ty', f: 'e' + n + 'f', g: 'e' + n + 'g', q: 'e' + n + 'q', dy: 'e' + n + 'dy', th: 'e' + n + 'th', dg: 'e' + n + 'dg', sa: 'e' + n + 'sa', am: 'e' + n + 'am' });
 const FX_DEF = { drive:0, trans:0, fuzz:0, drvMix:1,
   choMix:0, choRate:0.35, choDepth:0.5,
-  dlyMix:0, dlyDiv:1, dlyFb:0.35, dlyTone:0.6, dlyType:2, dlyShift:0, dlyShim:0, dlyWide:0, dlyDuck:0, dlyMod:0,
+  dlyMix:0, dlyDiv:1, dlyFb:0.35, dlyTone:0.6, dlyType:2, dlyShift:0, dlyShim:0, dlyWide:0, dlyDuck:0, dlyMod:0, dlySync:0, dlyMs:400, dlyRst:0,
   revMix:0, revType:1, revSize:1, revDecay:0.6, revDamp:6000, revPre:10, revMod:0.5, revColor:0, revShift:12, revShim:0, revShift2:7, revShim2:0, revHp:20, revLp:20000, revLevel:1,
   lexMix:0, lexMode:0, lexBass:1, lexXover:500, lexShape:0.5, lexSpread:0.5, lexDiff:0.7, lexSpin:0.5, lexWander:0.5, lexEarly:0.5,
   opMode:0, opPr:22, opGn:50, opMix:0,
   ottAmt:0, dmMix:0, dmAmt:0.5, dmB1:1, dmB2:1, dmB3:1, dmB4:1, dmOut:0 };
 for (let n = 0; n < EQ_N; n++) { const k = EQ_KEYS[n]; FX_DEF[k.on] = 0; FX_DEF[k.ty] = 0; FX_DEF[k.f] = EQ_F0[n]; FX_DEF[k.g] = 0; FX_DEF[k.q] = 1; FX_DEF[k.dy] = 0; FX_DEF[k.th] = -24; FX_DEF[k.dg] = -6; FX_DEF[k.sa] = 0; FX_DEF[k.am] = 0.3; }
 const FX_KEYS = Object.keys(FX_DEF);
-const FX_INT = { dlyDiv:1, dlyType:1, revType:1, lexMode:1, opMode:1 };
+const FX_INT = { dlyDiv:1, dlyType:1, dlySync:1, dlyRst:1, revType:1, lexMode:1, opMode:1 };
 for (const k of EQ_KEYS) { FX_INT[k.on] = 1; FX_INT[k.ty] = 1; FX_INT[k.dy] = 1; FX_INT[k.sa] = 1; }
 const PI_ = Math.PI;
 const pSstep = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -356,7 +363,7 @@ class PawFx {
     this.dly = null; this.rev = null; this.dTms = 0; this.dlyP = { timeMs: 450, feedback: 0.35, shiftSemis: 0, dampHz: 5000, mix: 0.5, shimmerAmount: 0, crossFb: 0, wide: 0, tap2: 0, tap2Ratio: 0.5, voices: 1, slope: 0, wander: 0, spin: 0.5, diffusion: 0, type: 2, hold: false, duck: 0, duckThr: 0.3, smear: 0, modDepth: 0, modRate: 0.8, level: 1 };
     this.revP = { decay: 0.6, dampHz: 6000, preDelayMs: 0, size: 1, modDepth: 0.5, color: 0, special: 0.5, bass: 1, xoverHz: 500, shape: 0.5, spread: 0.5, diffusion: 0.7, spin: 0.5, wander: 0.5, early: 0.5, lexMode: 0 };
     this.revS = { type: 1, p: this.revP, shimmerSemis: 12, shimmerAmount: 0, shimmer2Semis: 7, shimmer2Amount: 0, wetHpHz: 20, wetLpHz: 20000, shimmer: true, spGain: 1, shGain: 1, lxGain: 1, lexBlend: 0, mix: 0, level: 1 };
-    this.dHold = 0; this.rTail = 0;
+    this.dHold = 0; this.rTail = 0; this.beat = 0; this.noteRst = false;   // beat: song position in beats (the plugin sets it from the host)
     // OTT and Dance Master 2
     this.ott = null; this.ottInit(); this.dmInit();
     // limiter
@@ -401,7 +408,8 @@ class PawFx {
     const opOn = sk.opMix > 0.001, OP = this.op, opThr = -(4 + sk.opPr * 0.4), opRatio = sk.opMode === 1 ? 10 : 3, opKnee = sk.opMode === 1 ? 8 : 12, opGainDb = (sk.opGn - 50) / 50 * 15, opMix = sk.opMix;
     const opAA = 1 - Math.exp(-1 / (0.002 * sr)), opAR = 1 - Math.exp(-1 / (0.04 * sr)), opFA = 1 - Math.exp(-1 / (0.008 * sr)), opFR = 1 - Math.exp(-1 / (0.09 * sr)), opSA = 1 - Math.exp(-1 / (0.035 * sr)), opSR = 1 - Math.exp(-1 / (1.6 * sr));
     const choHz = 0.1 * Math.pow(30, sk.choRate), choInc = choHz / sr, choDepth = (0.0008 + 0.0038 * sk.choDepth) * sr, choBase = 0.0115 * sr, choOn = choMix > 0.001;
-    const beats = FX_DIVS[Math.min(5, Math.max(0, Math.round(sk.dlyDiv)))], dTarget = Math.min(3.0, beats * 60 / P.bpm) * 1000;
+    const beats = FX_DIVS[Math.min(8, Math.max(0, Math.round(sk.dlyDiv)))], dTarget = sk.dlySync === 1 ? Math.min(16000, Math.max(1, sk.dlyMs)) : Math.min(16.0, beats * 60 / P.bpm) * 1000;
+    const rstM = Math.min(5, Math.max(0, Math.round(sk.dlyRst))), gl = FX_RST[rstM], bInc = P.bpm / 60 / sr;
     const dlOn = dlyMix > 0.001 || this.dHold > 0, dp = this.dlyP;
     if (dlOn && !this.dly) { this.dly = new ShimDelay(sr); this.dTms = dTarget; }
     dp.feedback = 0.9 * sk.dlyFb; dp.dampHz = 1500 * Math.pow(8, sk.dlyTone); dp.mix = dlyMix; dp.type = sk.dlyType; dp.shiftSemis = sk.dlyShift; dp.shimmerAmount = sk.dlyShim; dp.wide = 0.5 * sk.dlyWide; dp.duck = sk.dlyDuck; dp.modDepth = sk.dlyMod;
@@ -454,6 +462,8 @@ class PawFx {
         l += (wl - l) * choMix * 0.7; r += (wr - r) * choMix * 0.7;
       }
       // --- delay (Purrrverb shimmer delay: Studio, Tape, Pong, Modulated, Reverse) ---
+      if (dlOn) { if (gl) { if (Math.floor((this.beat + bInc) / gl) !== Math.floor(this.beat / gl)) this.dly.reset(); } else if (rstM === 1 && this.noteRst) this.dly.reset(); }
+      this.noteRst = false; this.beat += bInc;
       if (dlOn) { this.dTms += (dTarget - this.dTms) * 0.0006; dp.timeMs = this.dTms; this.dly.process(l, r, dp); l = this.dly.oL; r = this.dly.oR; this.dHold = dlyMix > 0.001 ? sr * 8 : Math.max(0, this.dHold - 1); }
       // --- reverb (Purrrverb: plate, hall, velvet, room, chamber, arena, shimmer, Lexicat) ---
       if (rvOn) { this.rev.process(l, r, rs); l = this.rev.oL; r = this.rev.oR; }
@@ -567,7 +577,7 @@ class PawEngine {
     return { on:false, gate:false, note:60, key:60, vel:1, pitch:60, target:60, age:0,
       pA:Math.random(), pB:Math.random(), triA:0, triB:0,
       s1:0, s2:0, s3:0, s4:0, fe:0, fst:0, ae:0, ast:0,
-      lA:new Float64Array(3), lB:new Float64Array(3), tA:new Float64Array(3), tB:new Float64Array(3), fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
+      lA:new Float64Array(7), lB:new Float64Array(7), tA:new Float64Array(7), tB:new Float64Array(7), fade:1, fadeStep:0, steal:false, det:0, pan:0, dr:0, drT:0, dRnd:0, cutRnd:0, uni:false, g:0 };
   }
   scopeHz() { let lo = 999; for (const v of this.voices) if (v.on && v.gate && !v.steal && v.note < lo) lo = v.note; return lo < 999 ? 440 * Math.pow(2, (lo + this.P.aFreq + 12 * this.P.aOct - 69) / 12) : this.lastHz; }
   rand() { this.rng = (this.rng * 1664525 + 1013904223) >>> 0; return this.rng / 4294967296; }
@@ -630,6 +640,7 @@ class PawEngine {
     this.stop(n);
   }
   play(n, vel) {
+    this.fx.noteRst = true;   // delay CLEAR ON NOTE (arp and seq notes count too)
     if (this.P.lfoMode === 2) { this.lfoPh = 0; }
     if (this.P.lfo2Mode === 2) { this.lfo2Ph = 0; }
     const mode = this.P.vmode;
@@ -698,7 +709,7 @@ class PawEngine {
     if (fresh) {
       v.pitch = glide ? (this.lastNote !== undefined ? this.lastNote : note) : note;
       v.s1 = v.s2 = v.s3 = v.s4 = 0; v.fe = 0; v.ae = 0; v.me = 0; v.triA = 0; v.triB = 0;
-      v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 3; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
+      v.pA = this.rand(); v.pB = this.rand(); for (let l = 0; l < 7; l++) { v.lA[l] = (v.pA * (l + 2) * 0.6180339 + 0.37 * (l + 1)) % 1; v.lB[l] = (v.pB * (l + 2) * 0.7548777 + 0.29 * (l + 1)) % 1; v.tA[l] = 0; v.tB[l] = 0; }
       v.cutRnd = (this.rand() - 0.5) * 0.6; v.dRnd = this.rand() * 6.28;
       v.tolA = this.rand() - 0.5; v.tolB = this.rand() - 0.5; v.tolT = this.rand() - 0.5; v.jit = 0; v.lpA = 0; v.lpB = 0; v.dcA = 0; v.dcB = 0;
       v.fade = 1; v.steal = false; v.on = true; v.onT = 0;
@@ -803,14 +814,14 @@ class PawEngine {
     const piOS = Math.PI / fsOS, velS = P.velSens, kSlew = 1 - Math.exp(-2 * Math.PI * 16000 / fsOS);
     // oscillator layers: extra detuned / octave copies of both oscillators inside every voice (cheap, one filter per voice).
     // Layer gains glide in and out (10 ms) so changing LAYERS never clicks.
-    const NLt = Math.min(3, Math.max(0, Math.round(P.layers) - 1));
-    const lr = this.lr || (this.lr = new Float64Array(3)), lg = this.lg || (this.lg = new Float64Array(3)), lw = this.lw || (this.lw = new Float64Array(3));
+    const NLt = Math.min(7, Math.max(0, Math.round(P.layers) - 1));
+    const lr = this.lr || (this.lr = new Float64Array(7)), lg = this.lg || (this.lg = new Float64Array(7)), lw = this.lw || (this.lw = new Float64Array(7));
     const dc = 4 + S.uniDetune * 36, ex = [];
     if (P.layerOct) ex.push(1200 + dc * 0.5);
     if (P.layerSub) ex.push(-1200 - dc * 0.5);
-    ex.push(dc, -dc, dc * 2);
+    ex.push(dc, -dc, dc * 2, -dc * 2, dc * 1.5, -dc * 1.5, dc * 0.5, -dc * 0.5);   // first three unchanged so old sounds stay the same
     let NL = 0, w2s = 0;
-    for (let l = 0; l < 3; l++) {
+    for (let l = 0; l < 7; l++) {
       lg[l] += ((l < NLt ? 1 : 0) - lg[l]) * sm; if (lg[l] < 0.0005 && l >= NLt) lg[l] = 0;
       lr[l] = exp2(ex[l] / 1200); lw[l] = 0.8 * lg[l]; w2s += lw[l] * lw[l]; if (lg[l] > 0) NL = l + 1;
     }
@@ -865,7 +876,7 @@ class PawEngine {
       let gl = 1, gr = 1;
       if ((v.pan !== 0 && S.uniSpread > 0.001) || mPan !== 0) { const a = (Math.max(-1, Math.min(1, v.pan * S.uniSpread + mPan)) + 1) * 0.785398; gl = Math.cos(a) * 1.4142; gr = Math.sin(a) * 1.4142; stereo = true; }
       const lA = v.lA, lB = v.lB, tA = v.tA, tB = v.tB;
-      const lrv = this.lrv || (this.lrv = new Float64Array(3)), wd = 1.5 + 4 * S.uniDetune;
+      const lrv = this.lrv || (this.lrv = new Float64Array(7)), wd = 1.5 + 4 * S.uniDetune;
       for (let l = 0; l < NL; l++) lrv[l] = lr[l] * exp2(wd * Math.sin(v.dRnd * 0.35 + l * 2.1 + vi * 0.9) / 1200);
       let aPend = v.aPend || 0, lpA = v.lpA || 0, lpB = v.lpB || 0, dcA = v.dcA || 0, dcB = v.dcB || 0;
       let s1 = v.s1, s2 = v.s2, s3 = v.s3, s4 = v.s4, pa = v.pA, pb = v.pB, ta = v.triA, tb = v.triB, bPrev = v.bLast || 0;
@@ -1122,10 +1133,10 @@ const PD={ // id: [min,max,int,fmt,tip]
  lfoAmt:[0,1,0,pct,'<b>LFO amount.</b> Depth to the destinations lit below: pitch (up to 2 semitones), pulse width, filter (up to 3 octaves).'],
  glide:[0,1,0,v=>v<0.001?'off':fmtT(0.002+2.5*v*v),'<b>Glide.</b> Notes slide in pitch to the next note. Off at zero.'],
  drift:[0,1,0,v=>(v*6).toFixed(1)+' ct','<b>Drift.</b> Each voice wanders a few cents on its own, like analog oscillators, so chords breathe.'],
- uniVoices:[1,16,1,v=>String(v),'<b>Stack and unison voices.</b> How many detuned voices play on each note in STACK mode, or on the one note in UNISON mode.'],
+ uniVoices:[1,32,1,v=>String(v),'<b>Stack and unison voices.</b> How many detuned voices play on each note in STACK mode, or on the one note in UNISON mode.'],
  uniDetune:[0,1,0,v=>'±'+Math.round(v*50)+' ct','<b>Detune.</b> Spreads the stacked voices and the oscillator layers in pitch, with a touch of analog randomness. Outer stacked voices reach the value shown.'],
  uniSpread:[0,1,0,pct,'<b>Unison spread.</b> Stereo width of the stacked voices. Voices alternate left and right, the outer ones widest.'],
- layers:[1,4,1,v=>v===1?'off':v+' osc','<b>Oscillator layers.</b> Stacks extra detuned copies of both oscillators inside every voice, like the Cobalt spread oscillators. 1 is off. At 4 each voice runs 8 oscillators. Works in every voice mode and glides in without clicks. With Sync on, Osc A is not layered. DETUNE sets how far apart the copies are.'],
+ layers:[1,8,1,v=>v===1?'off':v+' osc','<b>Oscillator layers.</b> Stacks extra detuned copies of both oscillators inside every voice, like the Cobalt spread oscillators. 1 is off. At 8 each voice runs 16 oscillators (8 copies of A and of B); with Stack 32x that is 512 per note, heavy on CPU. Works in every voice mode and glides in without clicks. With Sync on, Osc A is not layered. DETUNE sets how far apart the copies are.'],
  aFreq:[-24,24,1,v=>(v>0?'+':'')+v+' st','<b>Osc A frequency.</b> Semitone steps, up to two octaves either way.'],
  aPW:[0.05,0.95,0,pct,'<b>Osc A pulse width.</b> 50% is square; narrower is thinner and nasal.'],
  pwmA:[0,1,0,pct,'<b>Osc A pulse width mod.</b> Sweeps the pulse width with the LFO (its rate and shape, set in the LFO box). Gives the classic moving, chorused pulse. Zero is off.'],
@@ -1134,7 +1145,10 @@ const PD={ // id: [min,max,int,fmt,tip]
  choRate:[0,1,0,v=>(0.1*Math.pow(30,v)).toFixed(2)+' Hz','<b>Chorus rate.</b> Slow is lush, fast is shimmery.'],
  choDepth:[0,1,0,pct,'<b>Chorus depth.</b> How far the two taps swing.'],
  dlyMix:[0,1,0,pct,'<b>Delay mix.</b> Zero is off.'],
- dlyDiv:[0,5,1,v=>DIVN[v],'<b>Delay time</b> in note lengths.'],
+ dlyDiv:[0,8,1,v=>DIVN[v],'<b>Delay time</b> in note lengths, up to 4 bars.'],
+ dlySync:[0,1,1,v=>v?'FREE':'SYNC','<b>Delay timing.</b> SYNC follows the tempo (note lengths and bars). FREE uses the TIME knob in milliseconds.'],
+ dlyMs:[1,4000,0,v=>v<1000?Math.round(v)+' ms':(v/1000).toFixed(2)+' s','<b>Delay time in FREE mode</b>, 1 ms to 4 s. Not used in SYNC mode.'],
+ dlyRst:[0,5,1,v=>['KEEP','NOTE','BEAT','BAR','2 BARS','4 BARS'][v],'<b>Clear echoes on.</b> KEEP lets the echoes ring on. NOTE clears them when you play a new note, so the echoes follow each note. BEAT, BAR, 2 BARS and 4 BARS clear them on the grid, for gated and looping delays.'],
  dlyFb:[0,1,0,pct,'<b>Delay feedback.</b> How many echoes follow.'],
  dlyTone:[0,1,0,v=>fmtHz(1500*Math.pow(8,v)),'<b>Delay tone.</b> Low darkens the repeats so they sit behind the lead.'],
  revMix:[0,1,0,pct,'<b>Reverb mix.</b> Zero is off. Pro trance leads often sit near 10 percent.'],
@@ -1281,7 +1295,8 @@ function unlockAudio(){if(!started){startAudio();return;}if(ctx&&ctx.state!=='ru
 function midi(e){const [st,d1,d2]=e.data;const c=st&0xf0;if(c===0x90&&d2>0)noteOn(d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))noteOff(d1);
  else if(c===0xB0&&d1===1)setParam('mw',d2/127);else if(c===0xD0)setParam('at',d1/127);else if(c===0xE0)setParam('bend',Math.max(-1,((d2<<7)|d1)/8192-1));}
 const heldUI=new Set();
-function noteOn(n,vel=0.85){startAudio();if(heldUI.has(n))return;heldUI.add(n);send({type:'on',n,vel});kbShow(n,true);
+let lastNoteT=performance.now();
+function noteOn(n,vel=0.85){startAudio();if(heldUI.has(n))return;heldUI.add(n);lastNoteT=performance.now();send({type:'on',n,vel});kbShow(n,true);
  if(recording){steps.push(n);send({type:'steps',steps});toast('Step '+steps.length+' recorded');}}
 function noteOff(n){if(!heldUI.has(n))return;heldUI.delete(n);send({type:'off',n});kbShow(n,false);}
 
@@ -1312,6 +1327,7 @@ function tip(elm,html){elm.addEventListener('pointerenter',e=>{if(!S.tips||e.poi
  elm.addEventListener('pointerleave',()=>{clearTimeout(tipT);TIP.style.display='none';});elm.addEventListener('pointerdown',()=>{clearTimeout(tipT);TIP.style.display='none';});}
 S.tips=store.get('tips');if(S.tips===null)S.tips=true;
 S.eyes=store.get('eyes');if(S.eyes===null)S.eyes=true;
+S.eqClose=store.get('eqClose');if(S.eqClose===null)S.eqClose=true;   // EQ band window closes on a click outside it
 
 // ================= knob =================
 window.LAYOUT=window.LAYOUT||[];
@@ -1412,7 +1428,7 @@ VM.forEach((nm,i)=>{const x=30+(i%3)*50,y=306+Math.floor(i/3)*19;
  const d=el("div",`position:absolute;left:${x}px;top:${y}px;width:46px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,nm);
  d.addEventListener('pointerdown',()=>{startAudio();setVM(i);});tip(d,VMT[i]);vmB.push(d);});
 const stB=[];
-[2,4,8,16].forEach((n,i)=>{const d=el("div",`position:absolute;left:${30+i*37}px;top:343px;width:33px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,n+'x');
+[2,4,8,16,32].forEach((n,i)=>{const d=el("div",`position:absolute;left:${30+i*30}px;top:343px;width:27px;height:16px;border-radius:4px;background:linear-gradient(#2b2830,#18161b);box-shadow:0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12);font-size:8px;font-weight:800;letter-spacing:.05em;text-align:center;line-height:16px;cursor:pointer`,n+'x');
  d.addEventListener('pointerdown',()=>{startAudio();if(S.vmode!==4)setVM(4);setParam('uniVoices',n);setParam('layers',n<=2?2:n<=4?3:4);toast(S.vmode===4?stackMsg():'UNISON '+n+'x');});tip(d,'<b>Stack '+n+'x.</b> '+n+' voices on every note. Quick setting for the Voices knob, which also works for Unison.');stB.push([d,n]);});
 function drawVM(){vmB.forEach((d,i)=>{const on=S.vmode===i;d.style.color=on?'#FF1383':'#BDF9EB';d.style.boxShadow=on?'0 0 8px #FF138388,inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px #FF1383':'0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12)';});
  stB.forEach(([d,n])=>{const on=(S.vmode===4||S.vmode===3)&&Math.round(S.uniVoices)===n;d.style.color=on?'#FF1383':(S.vmode===4?'#BDF9EB':'#7d7a88');d.style.boxShadow=on?'0 0 8px #FF138388,inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px #FF1383':'0 2px 3px #000,inset 0 1px 0 rgba(255,255,255,.12)';});}
@@ -2135,7 +2151,7 @@ const FACTORY_BANKS=[
  ["Bubble Pick Wobble","PLUCK","pluck",{"aPulse":1,"aSaw":0,"bSaw":1,"mixB":0.4,"cutoff":0.32,"res":0.45,"envAmt":0.5,"fD":0.2,"fS":0,"aD":0.25,"aS":0,"aR":0.12,"drive":0.35,"meD":0.12,"dlyMix":0.2,"dlyDiv":4,"m1s":5,"m1d":1,"m1a":-0.25,"lfo2Mode":1,"lfo2Rate":0.5,"lfo2Shape":0,"m8s":2,"m8d":6,"m8a":0.4,"trim":7.4},"MAKINA"],
  ["Plasma Screech Gated","LEAD","lead",{"vmode":2,"glide":0.03,"aSaw":0,"aPulse":1,"bSaw":1,"bOct":1,"sync":1,"bFreq":9,"mixB":0.5,"cutoff":0.7,"res":0.4,"envAmt":0.2,"pmFenv":0.35,"aS":1,"aR":0.15,"drive":0.55,"meD":0.26,"revMix":0.12,"m1s":5,"m1d":1,"m1a":0.45,"m2s":7,"m2d":6,"m2a":0.3,"m3s":6,"m3d":7,"m3a":0.2,"lfo2Mode":1,"lfo2Rate":0.67,"lfo2Shape":4,"m8s":2,"m8d":13,"m8a":-0.85,"trim":5.6},"HARDSTYLE"],
  ["Candy Lead Drive","LEAD","lead",{"layers":2,"vmode":4,"uniVoices":4,"uniDetune":0.3,"aSaw":1,"bPulse":1,"bSaw":0,"bPW":0.3,"bFreq":12,"mixB":0.35,"cutoff":0.6,"res":0.15,"envAmt":0.35,"fD":0.3,"fS":0.35,"aD":0.35,"aS":0.9,"aR":0.25,"glide":0.04,"drive":0.7,"dlyMix":0.2,"dlyDiv":3,"revMix":0.2,"m1s":7,"m1d":15,"m1a":1,"trans":0.15,"trim":5.4},"HAPPY HC"],
- ["Acid Hammer Space","LEAD","acid",{"layers":2,"aSaw":1,"bSaw":1,"bFine":0.15,"bOct":0,"cutoff":0.3,"res":0.7,"envAmt":0.45,"fD":0.3,"fS":0.2,"aD":0.4,"aS":0.85,"aR":0.2,"drive":0.4,"dlyMix":0.25,"dlyDiv":3,"revMix":0.42,"revSize":0.85,"trim":11.3},"HARD TRANCE"]],
+ ["Chrome Hard Lead","LEAD","lead",{"pmFenv":0.0025,"pmOscB":0.36,"pmOscA":0.37,"vmode":4,"layers":4,"lfoRate":0.3599,"lfoAmt":0.0025,"glide":0.08,"uniVoices":16,"uniDetune":0.4,"uniSpread":0.85,"aPW":0.45,"pwmA":0.0025,"pwmB":0.0025,"drive":0.0025,"choMix":0.0025,"choRate":0.351,"dlyMix":0.25,"dlyDiv":3,"dlyFb":0.34,"dlyTone":0.4005,"revMix":0.25,"ottAmt":0.39,"aPulse":1,"aFine":0.0025,"bFine":0.08,"mixN":0.0025,"cutoff":0.5998,"res":0.25,"envAmt":0.2,"fA":0.0027,"fD":0.5001,"fS":0.6,"fR":0.5001,"aA":0.0544,"aD":0.5001,"aS":0.9975,"aR":0.3998,"volume":0.6992,"trans":0.0025,"fuzz":0.0025,"drvMix":0.9975,"dlyShim":0.0025,"dlyDuck":0.0025,"dlyMod":0.0025,"revDecay":0.6007,"revShim":0.0025,"revShim2":0.0025,"opPr":14.9975,"opGn":68.9975,"opMix":0.69,"dmMix":0.75,"dmAmt":0.55,"dmB1":0,"e1on":1,"e1ty":3,"e1f":100,"e2on":1,"e2f":3200,"e2q":2,"e2dy":1,"e2th":-26,"e3on":1,"e3ty":2,"e3f":9000,"e3g":1.5,"trim":-2.1},"HARDSTYLE"]],
 [["Reese Kitten","BASS","bass",{"vmode":2,"aSaw":1,"bSaw":1,"bFine":0.18,"aOct":-1,"bOct":-1,"mixB":0.8,"cutoff":0.38,"res":0.2,"envAmt":0.15,"aD":0.6,"aS":0.9,"aR":0.15,"drive":0.3,"choMix":0.25,"trim":10.1},""],
  ["Wobble Tabby","BASS","bass",{"vmode":2,"aSaw":1,"bPulse":1,"bSaw":0,"bPW":0.5,"bOct":-1,"mixB":0.6,"cutoff":0.4,"res":0.45,"envAmt":0.1,"lfoShape":1,"lfoRate":0.42,"lfoAmt":0.7,"lfoFilt":1,"aS":1,"aR":0.1,"drive":0.3,"trim":7.8},""],
  ["Square Squelch","BASS","acid",{"vmode":2,"aSaw":0,"aPulse":1,"aPW":0.5,"mixB":0,"cutoff":0.24,"res":0.82,"envAmt":0.7,"fD":0.28,"fS":0,"aD":0.4,"aS":0.8,"aR":0.15,"glide":0.08,"trim":11},""],
@@ -2862,20 +2878,21 @@ GEAR.addEventListener('click',()=>{const d=openOV(`<h4>SETTINGS</h4>
  <div class="row"><label>TEMPO (PAGE)</label><input type="range" id="bp" min="70" max="180" value="${S.bpm}"><span id="bpv" style="color:#BDF9EB">${S.bpm} BPM</span></div>
  <div class="row"><label>HOVER HELP</label><span class="seg" id="th"><span data-v="1" class="${S.tips?'on':''}">ON</span><span data-v="0" class="${S.tips?'':'on'}">OFF</span></span></div>
  <div class="row"><label>ANIMATED EYES</label><span class="seg" id="ey"><span data-v="1" class="${S.eyes?'on':''}">ON</span><span data-v="0" class="${S.eyes?'':'on'}">OFF</span></span></div>
+ <div class="row"><label>EQ BAND WINDOW</label><span class="seg" id="eqc"><span data-v="1" class="${S.eqClose?'on':''}">CLOSE ON CLICK OUTSIDE</span><span data-v="0" class="${S.eqClose?'':'on'}">STAY OPEN</span></span></div>
  <div style="font-size:11.5px;color:#6CC9F5;margin-top:10px;line-height:1.5">In the plugin, tempo comes from your DAW. Voices that are not playing use no CPU.</div>`,470,110,520);
  d.querySelectorAll('#pp span').forEach(s=>s.addEventListener('click',()=>{setParam('poly',+s.dataset.v);d.querySelectorAll('#pp span').forEach(x=>x.classList.toggle('on',x===s));}));
  const rng=(id,key,f,lab)=>{const r=d.querySelector('#'+id);r.addEventListener('input',()=>{const v=f(+r.value);setParam(key,v);d.querySelector('#'+id+'v').textContent=lab(r.value);});};
  rng('mt','tune',v=>v,v=>v+' ct');rng('vs','velSens',v=>v/100,v=>v+'%');rng('bp','bpm',v=>v,v=>v+' BPM');
  const seg=(id,key)=>d.querySelectorAll('#'+id+' span').forEach(s=>s.addEventListener('click',()=>{S[key]=!!+s.dataset.v;store.set(key,S[key]);d.querySelectorAll('#'+id+' span').forEach(x=>x.classList.toggle('on',x===s));}));
- seg('th','tips');seg('ey','eyes');});
+ seg('th','tips');seg('ey','eyes');seg('eqc','eqClose');});
 
 // ================= FX PAGE (second page): a rack. Drive trio, EQ (8 bands), Opto, chorus, delay, reverb (Purrrverb engines and Lexicat in one module), OTT, Multiband compressor and limiter (limiter always on) =================
 const FXLIB=new Function(document.getElementById('engineSrc').textContent+';return {purrShaper,purrMakeup,eqResponseDb,eqBandDb,eqCoefs,eqSecDb,FX_DEF,FX_KEYS,EQ_KEYS};')();
-const DIVN=['1/16','1/8','1/8 dot','1/4','1/4 dot','1/2'];
+const DIVN=['1/16','1/8','1/8 dot','1/4','1/4 dot','1/2','1 bar','2 bars','4 bars'];
 const FXK=FXLIB.FX_KEYS, EK=FXLIB.EQ_KEYS;
 const EQKEYS=[];EK.forEach(k=>{for(const v of Object.values(k))EQKEYS.push(v);});
 const MKEYS={drive:['drive','trans','fuzz','drvMix'],eq:EQKEYS,opto:['opMode','opPr','opGn','opMix'],chorus:['choMix','choRate','choDepth'],
- delay:['dlyMix','dlyDiv','dlyFb','dlyTone','dlyType','dlyShift','dlyShim','dlyWide','dlyDuck','dlyMod'],
+ delay:['dlyMix','dlyDiv','dlyFb','dlyTone','dlyType','dlyShift','dlyShim','dlyWide','dlyDuck','dlyMod','dlySync','dlyMs','dlyRst'],
  reverb:['revMix','revType','revSize','revDecay','revDamp','revPre','revMod','revColor','revShift','revShim','revShift2','revShim2','revHp','revLp','revLevel','lexMix','lexMode','lexBass','lexXover','lexShape','lexSpread','lexDiff','lexSpin','lexWander','lexEarly'],
  ott:['ottAmt'],dm:['dmMix','dmAmt','dmB1','dmB2','dmB3','dmB4','dmOut']};
 // EQ band helper for presets: [type,freq,gain,q,{dyn:[thr,dynGain],sat:[type,amount]}]  types: 0 peak, 1 low shelf, 2 high shelf, 3 HPF, 4 LPF, 5 notch, 6 formant
@@ -2921,25 +2938,74 @@ const fxNm=dyn(el('div','position:absolute;left:300px;top:112px;width:330px;heig
 const fxPrev=dyn(el('div','position:absolute;left:150px;top:112px;width:140px;height:28px;color:#FF1383;cursor:pointer;line-height:28px;font-size:14px;font-weight:900;text-align:right','◂'));
 const fxNext=dyn(el('div','position:absolute;left:640px;top:112px;width:140px;height:28px;color:#FF1383;cursor:pointer;line-height:28px;font-size:14px;font-weight:900','▸'));
 const MN=['drive','eq','opto','chorus','delay','reverb','ott','dm'];const modIdx={};const modNm={};
-function applyMod(mk,i,quiet){const L=MP[mk];i=(i+L.length)%L.length;modIdx[mk]=i;const v=L[i][1];for(const k of MKEYS[mk])setParam(k,v[k]!==undefined?v[k]:INIT[k]);if(modNm[mk])modNm[mk].textContent=L[i][0];if(mk==='eq'){selBand=-1;}}
+// ---- module and rack presets: factory ones plus your own (kept in this browser; the plugin keeps the same JSON in fx_presets.json) ----
+let UFX=store.get('ufx');if(!UFX||typeof UFX!=='object')UFX={};UFX.modules=UFX.modules||{};UFX.racks=UFX.racks||[];
+const saveUFX=()=>store.set('ufx',UFX);
+const FXALL=[...new Set(MN.flatMap(mk=>MKEYS[mk]))],FXSET=new Set(FXALL);
+const same=(a,b)=>Math.abs(a-b)<=1e-4*(1+Math.abs(b));
+const curVals=keys=>{const o={};for(const k of keys)o[k]=S[k];return o;};
+function modList(mk){return MP[mk].map(p=>({n:p[0],v:p[1],u:-1})).concat((UFX.modules[mk]||[]).map((p,j)=>({n:p.name,v:p.p,u:j})));}
+function modVals(mk,v){const o={};for(const k of MKEYS[mk])o[k]=v&&v[k]!==undefined?v[k]:INIT[k];return o;}
+function modMatches(mk,e){const v=modVals(mk,e.v);return MKEYS[mk].every(k=>same(S[k],v[k]));}
+function modFind(mk){const L=modList(mk);if(L[modIdx[mk]]&&modMatches(mk,L[modIdx[mk]]))return modIdx[mk];return L.findIndex(e=>modMatches(mk,e));}
+function applyMod(mk,i,quiet){const L=modList(mk);i=(i+L.length)%L.length;modIdx[mk]=i;const v=modVals(mk,L[i].v);for(const k of MKEYS[mk])setParam(k,v[k]);if(mk==='eq'){selBand=-1;}drawModName(mk);}
+function drawModName(mk){const nm=modNm[mk];if(!nm)return;const i=modFind(mk);
+ if(i>=0){modIdx[mk]=i;const e=modList(mk)[i];nm.textContent=(e.u>=0?'★ ':'')+e.n;nm.style.color='#BDF9EB';}else{nm.textContent=parseFloat(nm.style.width)<120?'Custom':'Custom (unsaved)';nm.style.color='#FFA600';}}
 let fxIdx=0;
-function applyFx(i){fxIdx=(i+FXPS.length)%FXPS.length;const v=FXPS[fxIdx][2];for(const mk of MN){const nm=v[mk];const j=nm===undefined?0:Math.max(0,MP[mk].findIndex(p=>p[0]===nm));applyMod(mk,j);}drawFxName();}
-function drawFxName(){fxNm.innerHTML=`${FXPS[fxIdx][0]} <span style="color:#B3ACCF;font-size:9px;letter-spacing:.2em">${FXPS[fxIdx][1]} · ${fxIdx+1}/${FXPS.length}</span>`;}
+function rackList(){return FXPS.map(p=>{const o={};for(const mk of MN){const nm=p[2][mk];const e=nm===undefined?MP[mk][0]:(MP[mk].find(q=>q[0]===nm)||MP[mk][0]);Object.assign(o,modVals(mk,e[1]));}return {n:p[0],c:p[1],v:o,u:-1};})
+ .concat(UFX.racks.map((r,j)=>({n:r.name,c:r.cat||'MINE',v:r.p,u:j})));}
+function rackMatches(e){return FXALL.every(k=>same(S[k],e.v[k]!==undefined?e.v[k]:INIT[k]));}
+function rackFind(){const L=rackList();if(L[fxIdx]&&rackMatches(L[fxIdx]))return fxIdx;return L.findIndex(rackMatches);}
+function applyFx(i){const L=rackList();fxIdx=(i+L.length)%L.length;const v=L[fxIdx].v;for(const k of FXALL)setParam(k,v[k]!==undefined?v[k]:INIT[k]);selBand=-1;MN.forEach(drawModName);drawFxName();}
+function drawFxName(){const L=rackList(),i=rackFind();fxNm.innerHTML='';const a=document.createElement('span'),b=document.createElement('span');b.style.cssText='color:#B3ACCF;font-size:9px;letter-spacing:.2em';
+ if(i>=0){fxIdx=i;a.textContent=(L[i].u>=0?'★ ':'')+L[i].n+' ';b.textContent=L[i].c+' · '+(i+1)+'/'+L.length;}else{a.textContent='Custom (unsaved) ';a.style.color='#FFA600';b.textContent='CLICK TO SAVE';}fxNm.append(a,b);}
+let fxNameRaf=0;listeners.push(id=>{if(id==='*'||FXSET.has(id)){if(!fxNameRaf)fxNameRaf=requestAnimationFrame(()=>{fxNameRaf=0;MN.forEach(drawModName);drawFxName();});}});
 fxPrev.addEventListener('click',()=>{startAudio();applyFx(fxIdx-1);});fxNext.addEventListener('click',()=>{startAudio();applyFx(fxIdx+1);});
-tip(fxPrev,'<b>Previous rack preset.</b> Sets all effect modules at once, not the sound. Saved with the sound when you press SAVE.');tip(fxNext,'<b>Next rack preset.</b> Sets all effect modules at once, not the sound. Starting points from our recipe notes, not checked by ear yet.');
-// menu popup for module presets
-const menu=dyn(el('div','position:absolute;display:none;z-index:60;background:#16121c;border:1px solid #3a2a40;border-radius:6px;padding:3px 0;font-size:10px;font-weight:800;letter-spacing:.05em;color:#BDF9EB;box-shadow:0 6px 20px #000a;max-height:300px;overflow:hidden'));
+fxNm.style.cursor='pointer';fxNm.style.background='#07050a';fxNm.style.border='1px solid #2a2430';fxNm.style.borderRadius='6px';
+// menu popup for rack and module presets
+const menu=dyn(el('div','position:absolute;display:none;z-index:60;background:#16121c;border:1px solid #3a2a40;border-radius:6px;padding:3px 0;font-size:10px;font-weight:800;letter-spacing:.05em;color:#BDF9EB;box-shadow:0 6px 20px #000a;max-height:520px;overflow-y:auto'));
 document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))menu.style.display='none';},true);
+function showMenu(x,y,w,items){menu.innerHTML='';
+ for(const it of items){const d=document.createElement('div');if(it.sep){d.style.cssText='height:1px;background:#3a2a40;margin:4px 0';menu.appendChild(d);continue;}
+  d.style.cssText=`padding:4px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:18px;color:${it.on?(it.col||'#FF1383'):(it.act?'#FFA600':'#BDF9EB')}`;
+  const a=document.createElement('span');a.textContent=it.t;d.appendChild(a);if(it.sub){const b=document.createElement('span');b.textContent=it.sub;b.style.cssText='color:#B3ACCF;font-size:8.5px;letter-spacing:.15em';d.appendChild(b);}
+  d.addEventListener('click',ev=>{ev.stopPropagation();menu.style.display='none';it.fn();});menu.appendChild(d);}
+ menu.style.left=x+'px';menu.style.top=y+'px';menu.style.minWidth=w+'px';menu.style.maxHeight=Math.max(160,Math.min(520,706-y))+'px';menu.style.display='block';menu.scrollTop=0;}
+function nameDlg(title,def,ok){const d=openOV(`<h4></h4><input class="txt" id="nd" maxlength="28"><div style="margin-top:12px"><span class="btn" id="ndo">SAVE</span><span class="btn alt" id="ndc">CANCEL</span></div>`,560,220,380);
+ d.querySelector('h4').textContent=title;const i=d.querySelector('#nd');i.value=def;setTimeout(()=>{i.focus();i.select();},0);
+ const go=()=>{const v=i.value.trim().slice(0,28);if(!v){toast('Type a name');return;}closeOV();ok(v);};
+ d.querySelector('#ndo').addEventListener('click',go);i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape')closeOV();});i.addEventListener('keyup',e=>e.stopPropagation());d.querySelector('#ndc').addEventListener('click',closeOV);}
+// your own presets: SAVE AS NEW for anything; SAVE CHANGES, RENAME and DELETE only on your own (factory presets stay as they are)
+function userActions(label,list,sel,makeNew,update,rename,remove){const out=[{sep:1},{t:'+ SAVE AS NEW…',act:1,fn:()=>nameDlg('SAVE '+label+' PRESET',sel&&sel.u<0?sel.n+' (mine)':'My '+label.toLowerCase(),makeNew)}];
+ if(sel&&sel.u>=0)out.push({t:'SAVE CHANGES TO "'+sel.n+'"',act:1,fn:update},{t:'RENAME "'+sel.n+'"…',act:1,fn:()=>nameDlg('RENAME',sel.n,rename)},{t:'DELETE "'+sel.n+'"',act:1,fn:()=>confirmDlg('Delete your preset "'+sel.n+'"? This cannot be undone.',remove)});
+ return out;}
+function modMenu(mk,x,y,w,col){const L=modList(mk),cur=modFind(mk),sel=L[modIdx[mk]];
+ const items=L.map((p,i)=>({t:(p.u>=0?'★ ':'')+p.n,on:i===cur,col,fn:()=>applyMod(mk,i)}));
+ items.push(...userActions(mk.toUpperCase(),L,sel,
+  n=>{(UFX.modules[mk]=UFX.modules[mk]||[]).push({name:n,p:curVals(MKEYS[mk])});saveUFX();modIdx[mk]=MP[mk].length+UFX.modules[mk].length-1;drawModName(mk);drawFxName();toast('Saved '+n);},
+  ()=>{UFX.modules[mk][sel.u].p=curVals(MKEYS[mk]);saveUFX();drawModName(mk);toast('Updated '+sel.n);},
+  n=>{UFX.modules[mk][sel.u].name=n;saveUFX();drawModName(mk);},
+  ()=>{UFX.modules[mk].splice(sel.u,1);saveUFX();modIdx[mk]=0;drawModName(mk);toast('Deleted '+sel.n);}));
+ showMenu(x,y,w,items);}
+function rackMenu(){const L=rackList(),cur=rackFind(),sel=L[fxIdx];
+ const items=L.map((p,i)=>({t:(p.u>=0?'★ ':'')+p.n,sub:p.c,on:i===cur,fn:()=>applyFx(i)}));
+ items.push(...userActions('RACK',L,sel,
+  n=>{UFX.racks.push({name:n,cat:'MINE',p:curVals(FXALL)});saveUFX();fxIdx=FXPS.length+UFX.racks.length-1;drawFxName();toast('Saved rack '+n);},
+  ()=>{UFX.racks[sel.u].p=curVals(FXALL);saveUFX();drawFxName();toast('Updated '+sel.n);},
+  n=>{UFX.racks[sel.u].name=n;saveUFX();drawFxName();},
+  ()=>{UFX.racks.splice(sel.u,1);saveUFX();fxIdx=0;drawFxName();toast('Deleted '+sel.n);}));
+ showMenu(parseFloat(fxNm.style.left),parseFloat(fxNm.style.top)+30,330,items);}
+fxNm.addEventListener('click',e=>{startAudio();rackMenu();e.stopPropagation();});
+tip(fxNm,'<b>FX rack presets.</b> Click for the list and to save, rename or delete your own racks. Arrows step through them. Shows Custom (unsaved) when you changed something.');
+tip(fxPrev,'<b>Previous rack preset.</b> Sets all effect modules at once, not the sound. Saved with the sound when you press SAVE.');tip(fxNext,'<b>Next rack preset.</b> Sets all effect modules at once, not the sound. Starting points from our recipe notes, not checked by ear yet.');
 function presetBar(x,y,w,mk,col){
  const prev=dyn(el('div',`position:absolute;left:${x}px;top:${y}px;width:22px;height:20px;line-height:20px;text-align:center;cursor:pointer;color:${col};font-weight:900`,'◂'));
  const nxt=dyn(el('div',`position:absolute;left:${x+w-22}px;top:${y}px;width:22px;height:20px;line-height:20px;text-align:center;cursor:pointer;color:${col};font-weight:900`,'▸'));
  const nm=dyn(el('div',`position:absolute;left:${x+24}px;top:${y}px;width:${w-48}px;height:20px;line-height:20px;text-align:center;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.04em;color:#BDF9EB;background:#07050a;border:1px solid #2a2430;border-radius:5px;overflow:hidden;white-space:nowrap`,MP[mk][0][0]));
  modNm[mk]=nm;modIdx[mk]=0;
  prev.addEventListener('click',()=>{startAudio();applyMod(mk,modIdx[mk]-1);});nxt.addEventListener('click',()=>{startAudio();applyMod(mk,modIdx[mk]+1);});
- nm.addEventListener('click',e=>{startAudio();menu.innerHTML=MP[mk].map((p,i)=>`<div data-i="${i}" style="padding:3px 14px;cursor:pointer;color:${i===modIdx[mk]?col:'#BDF9EB'}">${p[0]}</div>`).join('');
-  menu.style.left=(x)+'px';menu.style.top=(y+22)+'px';menu.style.minWidth=(w)+'px';menu.style.display='block';
-  menu.onclick=ev=>{const d=ev.target.closest('[data-i]');if(d){applyMod(mk,+d.dataset.i);menu.style.display='none';}};e.stopPropagation();});
- tip(nm,`<b>${mk.toUpperCase()} presets.</b> Click for the list, or use the arrows. They only change this module.`);tip(prev,'<b>Previous preset</b> for this module.');tip(nxt,'<b>Next preset</b> for this module.');}
+ nm.addEventListener('click',e=>{startAudio();modMenu(mk,x,y+22,Math.max(w,220),col);e.stopPropagation();});
+ tip(nm,`<b>${mk.toUpperCase()} presets.</b> Click for the list and to save, rename or delete your own. Arrows step through them. Shows Custom (unsaved) when you changed something. Changes only this module.`);tip(prev,'<b>Previous preset</b> for this module.');tip(nxt,'<b>Next preset</b> for this module.');}
 function chips(x,y,cw,gap,names,id,col,tipHtml){const out=names.map((n,i)=>{const d=dyn(el('div',`position:absolute;left:${x+i*(cw+gap)}px;top:${y}px;width:${cw}px;height:22px;line-height:22px;text-align:center;font-size:8.5px;font-weight:900;letter-spacing:.06em;border:1px solid #3a2a40;border-radius:6px;cursor:pointer;color:#BDF9EB`,n));
   d.addEventListener('click',()=>{startAudio();setParam(id,i);});tip(d,tipHtml);return d;});
  const draw=()=>out.forEach((d,i)=>{const on=Math.round(S[id])===i;d.style.borderColor=on?col:'#3a2a40';d.style.background=on?col+'22':'transparent';d.style.color=on?col:'#BDF9EB';});
@@ -2981,6 +3047,15 @@ function addBand(f,g,ty){let n=-1;for(let i=0;i<8;i++)if(!bandOn(i)){n=i;break;}
 const win=dyn(el('div','position:absolute;display:none;z-index:50;width:262px;height:262px;background:#15111b;border:1px solid #4a3550;border-radius:9px;box-shadow:0 12px 34px #000d;user-select:none'));
 win.addEventListener('pointerdown',e=>e.stopPropagation());
 const wT=el('div','position:absolute;left:10px;top:9px;font-size:10px;font-weight:900;letter-spacing:.16em;color:#02EBBA','BAND',win);
+// drag the window by its title strip; it stays where you put it until the page reloads
+const wGrip=el('div','position:absolute;left:0;top:0;width:110px;height:30px;cursor:move;z-index:3','',win);wT.style.pointerEvents='none';let winUser=null;
+wGrip.addEventListener('pointerdown',e=>{const sx=e.clientX,sy=e.clientY,x0=parseFloat(win.style.left),y0=parseFloat(win.style.top),k=win.getBoundingClientRect().width/262||1;wGrip.setPointerCapture(e.pointerId);
+ const mv=ev=>{const x=Math.max(0,Math.min(1380-262,x0+(ev.clientX-sx)/k)),y=Math.max(90,Math.min(700-262,y0+(ev.clientY-sy)/k));win.style.left=x+'px';win.style.top=y+'px';winUser=[x,y];};
+ const up=()=>{wGrip.removeEventListener('pointermove',mv);wGrip.removeEventListener('pointerup',up);};wGrip.addEventListener('pointermove',mv);wGrip.addEventListener('pointerup',up);e.preventDefault();});
+tip(wGrip,'<b>Move.</b> Drag here to put the band window anywhere.');
+const wX=el('div','position:absolute;left:112px;top:6px;width:22px;height:20px;line-height:20px;text-align:center;cursor:pointer;color:#B3ACCF;font-weight:900;font-size:13px','×',win);
+wX.addEventListener('click',()=>{selBand=-1;syncWin();});tip(wX,'<b>Close</b> this window (the band stays). Settings (gear) chooses whether a click outside closes it too.');
+document.addEventListener('pointerdown',e=>{if(!S.eqClose||selBand<0||win.style.display==='none')return;if(win.contains(e.target)||e.target===cE||menu.contains(e.target))return;if(OV.contains(e.target))return;selBand=-1;syncWin();},true);
 const wOn=mkBtn(138,6,50,20,'ON','#02EBBA',()=>{if(selBand>=0)setParam(EK[selBand].on,bandOn(selBand)?0:1);},win,8);
 const wRm=mkBtn(194,6,58,20,'REMOVE','#FF1383',()=>{if(selBand>=0){setParam(EK[selBand].on,0);selBand=-1;syncWin(true);}},win,8);
 tip(wOn.d,'<b>Band on or off.</b>');tip(wRm.d,'<b>Remove this band.</b> Or press Delete.');
@@ -3018,7 +3093,7 @@ function renderWin(){if(selBand<0)return;const n=selBand,k=EK[n],ty=S[k.ty]|0,co
  wTy.forEach(o=>o.b.set(ty===o.t));wF.forEach(f=>f.update());wDyn.set(S[k.dy]>0.5);wDyn.d.style.opacity=(ty===3||ty===4||ty===5)?0.3:1;
  wSa.forEach(o=>{o.b.set((S[k.sa]|0)===o.t);o.b.d.style.opacity=(ty===3||ty===4)?0.3:1;});}
 function syncWin(force){if(selBand<0){win.style.display='none';winFor=-2;return;}
- if(force||winFor!==selBand){const x=260+EF(S[EK[selBand].f]),left=x<260+EQW/2?x+22:x-284;win.style.left=Math.max(250,Math.min(858-262-4,left))+'px';win.style.top=(RA+48)+'px';win.style.display='block';winFor=selBand;}renderWin();}
+ if(force||winFor!==selBand){const x=260+EF(S[EK[selBand].f]),left=x<260+EQW/2?x+22:x-284;win.style.left=(winUser?winUser[0]:Math.max(250,Math.min(858-262-4,left)))+'px';win.style.top=(winUser?winUser[1]:RA+48)+'px';win.style.display='block';winFor=selBand;}renderWin();}
 const cE=gE.g.canvas;
 const evXY=e=>{const r=cE.getBoundingClientRect();return [(e.clientX-r.left)*EQW/r.width,(e.clientY-r.top)*EQH/r.height];};
 cE.addEventListener('pointerdown',e=>{startAudio();menu.style.display='none';const [x,y]=evXY(e),n=hitBand(x,y);
@@ -3045,10 +3120,12 @@ const gC=gcv(1128,RA+52,226,90);
 [['choMix','MIX',0],['choRate','RATE',1],['choDepth','DEPTH',2]].forEach(([id,lb,i])=>kn(1166+i*75,RA+178,38,id,lb,C.blue,false,LYA));
 // ---- DELAY ----
 ms(14,RB,380,HB,'DELAY',C.orange);hdr(14,RB,380,'delay',C.orange);
-chips(26,RB+50,56,4,DIVN,'dlyDiv',C.orange,'<b>Delay time.</b> Always in note lengths of the page tempo (the host tempo in the plugin).');
+chips(26,RB+50,38,3,['1/16','1/8','1/8 D','1/4','1/4 D','1/2','1 BAR','2 BAR','4 BAR'],'dlyDiv',C.orange,'<b>Delay time.</b> Note lengths and bars of the page tempo (the host tempo in the plugin).');
 chips(26,RB+76,68,4,['STUDIO','TAPE','PONG','MOD','REVERSE'],'dlyType',C.amber,'<b>Delay type.</b> Studio: clean. Tape: wow, flutter, dark repeats. Pong: bounces left and right. Mod: chorused repeats. Reverse: swells into the echo.');
-const gY=gcv(26,RB+104,356,92);
-[['dlyMix','MIX'],['dlyFb','FEEDBK'],['dlyTone','TONE'],['dlyShift','SHIFT'],['dlyShim','SHIMMER'],['dlyDuck','DUCK'],['dlyMod','MOD']].forEach(([id,lb],i)=>kn(47+i*50,RB+228,30,id,lb,C.orange,id==='dlyShift',LYB));
+chips(26,RB+102,40,3,['SYNC','FREE'],'dlySync',C.amber,'<b>Delay timing.</b> SYNC: note lengths and bars of the tempo. FREE: the TIME knob in milliseconds.');
+chips(118,RB+102,41,3,['KEEP','NOTE','BEAT','BAR','2 BAR','4 BAR'],'dlyRst',C.pink,'<b>Clear echoes on.</b> KEEP: echoes ring on. NOTE: a new note clears the old echoes, so the echoes follow each note. BEAT, BAR, 2 BAR, 4 BAR: clears them on the grid, for gated and looping delays. Fades out in 4 ms, no clicks.');
+const gY=gcv(26,RB+128,356,68);
+[['dlyMix','MIX'],['dlyFb','FEEDBK'],['dlyTone','TONE'],['dlyShift','SHIFT'],['dlyShim','SHIMMER'],['dlyDuck','DUCK'],['dlyMod','MOD'],['dlyMs','TIME']].forEach(([id,lb],i)=>kn(42+i*45,RB+228,28,id,lb,C.orange,id==='dlyShift',LYB));
 arrow(394,RB+130);
 // ---- REVERB (Purrrverb types, shimmer and Lexicat live in this one module) ----
 ms(408,RB,540,HB,'REVERB',C.pink);presetBar(420,RB+24,266,'reverb',C.pink);
@@ -3134,16 +3211,19 @@ function drawC(t){const g=bg(gC),{W,H}=gC,hz=Math.max(0.15,0.1*Math.pow(30,S.cho
  g.shadowBlur=0;g.lineWidth=1;const mx0=(t*40)%W;for(let v=0;v<4;v++){const i=Math.round(mx0/W*100);g.fillStyle=C.ice;g.beginPath();g.arc(mx0,R[v](i),2.4,0,TAU);g.fill();}
  g.font='800 9px Inter,sans-serif';g.fillStyle=C.ice;g.textAlign='right';g.fillText(hz.toFixed(2)+' Hz   depth '+Math.round(S.choDepth*100)+'%',W-6,H-6);}
 // --- DELAY: two lanes of repeats, a light that sweeps, arcs for ping pong
-function drawY(t){const g=bg(gY),{W,H}=gY,beats=[0.25,0.5,0.75,1,1.5,2][Math.round(S.dlyDiv)]||1,ms_=beats*60000/S.bpm,fb=Math.min(0.92,0.9*S.dlyFb+0.02),n=8,ty=Math.round(S.dlyType),sh=S.dlyShift,mixa=0.3+0.7*Math.min(1,S.dlyMix*2.5);
+function drawY(t){const g=bg(gY),{W,H}=gY,beats=[0.25,0.5,0.75,1,1.5,2,4,8,16][Math.round(S.dlyDiv)]||1,ms_=S.dlySync===1?Math.max(1,S.dlyMs):beats*60000/S.bpm,fb=Math.min(0.92,0.9*S.dlyFb+0.02),n=8,ty=Math.round(S.dlyType),sh=S.dlyShift,mixa=0.3+0.7*Math.min(1,S.dlyMix*2.5);
  const lx=22,rx=W-14,step=(rx-lx)/n,laneH=(H-26)/2,laneY=[8+laneH,16+laneH*2];g.font='800 8px Inter,sans-serif';g.textAlign='left';g.fillStyle='#8fe3d2';g.fillText('L',5,laneY[0]-laneH*0.4);g.fillText('R',5,laneY[1]-laneH*0.4);
  g.strokeStyle='#1e1a24';for(const y of laneY){g.beginPath();g.moveTo(lx-4,y);g.lineTo(W-8,y);g.stroke();}
- const period=ms_*(n+1)/1000,play=((t/period)%1)*(n+1);let a=1;const pts=[];
- for(let k=0;k<=n;k++){const lane=ty===2?(k%2?1:0):0,both=ty!==2,x=lx+k*step+(ty===1?Math.sin(t*3+k)*1.5:0),col=k===0?C.ice:mix2(C.orange,C.ice,Math.min(1,Math.abs(sh)*k/36)),glow=Math.max(0,1-Math.abs(play-k)*0.9),hh=laneH*0.95*a*(k?mixa:1);
+ // the light follows your last note (KEEP and NOTE) or the grid (BEAT, BAR...); echoes after a CLEAR are greyed out
+ const rst=Math.round(S.dlyRst||0),gB=[0,0,1,4,8,16][rst],gMs=gB*60000/S.bpm,nEcho=gB?Math.min(n,Math.floor(gMs/ms_)):n;
+ const play=gB?((t*1000)%gMs)/ms_:Math.min(n+0.6,(performance.now()-lastNoteT)/ms_);let a=1;const pts=[];
+ for(let k=0;k<=n;k++){const lane=ty===2?(k%2?1:0):0,both=ty!==2,x=lx+k*step+(ty===1?Math.sin(t*3+k)*1.5:0),col=k===0?C.ice:mix2(C.orange,C.ice,Math.min(1,Math.abs(sh)*k/36)),glow=Math.max(0,1-Math.abs(play-k)*0.9),hh=laneH*0.95*a*(k?mixa:1)*(k>nEcho?0.12:1);
   for(const L of both?[0,1]:[lane]){if(ty===3&&k)g2(g,x,laneY[L],hh,col,glow,mixa,Math.sin(t*5+k*1.3)*2.5);else if(ty===4&&k){const x2=x-step*0.8;g.fillStyle=cA(col,0.4*mixa);g.beginPath();g.moveTo(x2,laneY[L]);g.lineTo(x+4,laneY[L]);g.lineTo(x+4,laneY[L]-hh);g.closePath();g.fill();g2(g,x,laneY[L],hh,col,glow,mixa,0);}else g2(g,x,laneY[L],hh,col,glow,mixa,0);}
   pts.push([x,laneY[lane],hh]);if(k)a*=Math.max(0.04,fb);}
  if(ty===2){g.strokeStyle=rgba(C.pink,0.55);g.lineWidth=1.4;for(let k=0;k<n;k++){const [x1,y1]=pts[k],[x2,y2]=pts[k+1];g.beginPath();g.moveTo(x1,y1);g.bezierCurveTo(x1+step*0.4,y1+(y2-y1)*0.1,x2-step*0.4,y2-(y2-y1)*0.1,x2,y2);g.stroke();}g.lineWidth=1;}
  const px=lx+play*step;g.strokeStyle=rgba(C.ice,0.5);g.beginPath();g.moveTo(px,4);g.lineTo(px,H-4);g.stroke();
- g.font='800 9px Inter,sans-serif';g.fillStyle=C.ice;g.textAlign='right';g.fillText(Math.round(ms_)+' ms  '+DIVN[Math.round(S.dlyDiv)]+(sh?'  '+(sh>0?'+':'')+Math.round(sh)+' st':''),W-6,H-5);}
+ if(gB&&gMs/ms_<=n+0.5){const cx=lx+(gMs/ms_)*step;g.strokeStyle=rgba(C.pink,0.8);g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,4);g.lineTo(cx,H-14);g.stroke();g.setLineDash([]);g.font='800 7.5px Inter,sans-serif';g.fillStyle=C.pink;g.textAlign='center';g.fillText('CLEAR',cx,H-5);}
+ g.font='800 9px Inter,sans-serif';g.fillStyle=C.ice;g.textAlign='right';g.fillText((ms_<1000?Math.round(ms_)+' ms':(ms_/1000).toFixed(2)+' s')+'  '+(S.dlySync===1?'FREE':DIVN[Math.round(S.dlyDiv)])+(rst?'  clear: '+['','note','beat','bar','2 bars','4 bars'][rst]:'')+(sh?'  '+(sh>0?'+':'')+Math.round(sh)+' st':''),W-6,H-5);}
 function g2(g,x,y,h,col,glow,al,off){if(h<1)return;g.fillStyle=cA(col,(0.55+0.45*glow)*al);g.shadowColor=col;g.shadowBlur=glow>0.2?8*glow:0;g.fillRect(x-4+off,y-h,8,h);g.shadowBlur=0;}
 // --- REVERB: the tail over time with early reflections, dense dots, the bass tail and shimmer marks
 function drawR(t){const g=bg(gR),{W,H}=gR,L=lexOn(),rt=0.3+9.7*S.revDecay*S.revDecay*(0.7+0.3*S.revSize),pre=S.revPre/1000,Tt=Math.max(1.6,rt+pre+0.3),
@@ -3284,7 +3364,7 @@ function showPage(p){page=p;fxPage.style.display=p==='fx'?'block':'none';modPage
  for(const [t,k,c] of [[tabS,'sound',C.orange],[tabM,'mod',C.lav],[tabF,'fx',C.pink]]){const on=p===k;t.style.color=on?c:'#C9C2E4';t.style.border=`1px solid ${on?c:'#6a5f8c'}`;t.style.background=on?c+'22':'transparent';}
  menu.style.display='none';cancelAnimationFrame(liveT);if(p==='fx'){drawAll();liveLoop();syncWin(true);}}
 tabS.addEventListener('click',()=>showPage('sound'));tabM.addEventListener('click',()=>showPage('mod'));tabF.addEventListener('click',()=>showPage('fx'));
-window.FXPS=FXPS;window.FXK=FXK;window.MP=MP;window.MKEYS=MKEYS;window.__showPage=showPage;[tabS,tabM,tabF,...dynEls].forEach(e=>e.classList.add('dyn'));
+window.__eqSel=n=>{selBand=n;syncWin(true);};window.__eqClose=v=>{S.eqClose=v;};window.FXPS=FXPS;window.FXK=FXK;window.MP=MP;window.MKEYS=MKEYS;window.__showPage=showPage;[tabS,tabM,tabF,...dynEls].forEach(e=>e.classList.add('dyn'));
 tip(tabS,'<b>Sound page.</b> Oscillators, filter, envelopes, voices.');tip(tabM,'<b>Mod page.</b> LFO 2, mod envelope, pitch and mod wheels, aftertouch and the 8-slot mod matrix.');tip(tabF,'<b>FX page.</b> Drive trio, EQ, opto leveller, chorus, delay, reverb (Purrrverb and Lexicat), OTT and the multiband compressor and limiter.');showPage('sound');
 
 

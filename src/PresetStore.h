@@ -155,6 +155,8 @@ public:
         return c;
     }
 
+    juce::File dir() const { return root; }
+
 private:
     juce::File root; std::vector<PresetEntry> banks[kBanks];
     juce::File fileFor (int b) const { return root.getChildFile ("user_" + juce::String::charToString (bankLetters[b]) + ".json"); }
