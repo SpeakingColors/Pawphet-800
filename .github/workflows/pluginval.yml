@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Gear Updater link test
+        run: g++ -std=c++17 -Wall tests/test_updater_link.cpp -o updlink && ./updlink
       - name: Build the VST3
         run: |
           sudo apt-get update

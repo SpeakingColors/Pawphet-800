@@ -47,7 +47,8 @@ for pn in tour['panels']:
         rows.append([Paragraph(it['tag'], CELLB), Paragraph(esc(it['label']), CELLB), Paragraph(esc(it['rng']), CELL), Paragraph(esc(str(it['dflt'])), CELL), Paragraph(esc(it['tip']), CELL)])
     t = Table(rows, colWidths=[8 * mm, 26 * mm, 30 * mm, 18 * mm, 88 * mm], repeatRows=1)
     t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LINEBELOW', (0, 0), (-1, -1), .25, colors.HexColor('#d8d4e6')), ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)])); story.append(t)
-story.append(PageBreak()); story.append(Paragraph('Under the hood', H2)); story += [Paragraph('&bull; ' + esc(t), B) for t in bullets('Under the hood')]
+story.append(PageBreak()); story.append(Paragraph('About and updates', H2)); story += [Paragraph('&bull; ' + esc(t), B) for t in bullets('About and updates')]
+story.append(Paragraph('Under the hood', H2)); story += [Paragraph('&bull; ' + esc(t), B) for t in bullets('Under the hood')]
 story.append(Paragraph('Factory sounds (bank A, %d)' % len(presets), H2))
 cols = 3; per = -(-len(presets) // cols); rows = []
 for i in range(per): rows.append([Paragraph('%03d  %s <font color="#0a9b7e">%s</font>' % (j + 1, esc(presets[j][0]), esc(presets[j][1])), CELL) if j < len(presets) else '' for j in [i + c * per for c in range(cols)]])

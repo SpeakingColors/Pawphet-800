@@ -1,6 +1,7 @@
 // Preset browser, save dialog (with overwrite check) and settings. Drawn inside the editor, no extra windows.
 #pragma once
 #include "Widgets.h"
+#include "Studio87Link.h"
 #include "../PluginProcessor.h"
 
 namespace pawphet::ui
@@ -254,8 +255,10 @@ public:
         eqc.setButtonText ("EQ band window closes on a click outside it"); eqc.setBounds (x, y + 206, 400, 24); eqc.setToggleState (proc.eqClose, juce::dontSendNotification); eqc.onClick = [this] { proc.eqClose = eqc.getToggleState(); }; addAndMakeVisible (eqc);
         addAndMakeVisible (tips);
         makeButton ("Support on Ko-fi", { x, y + 300, 140, 28 }, [] { juce::URL ("https://ko-fi.com/studio87").launchInDefaultBrowser(); });
-        makeButton ("Source on GitHub", { x + 150, y + 300, 140, 28 }, [] { juce::URL ("https://github.com/SpeakingColors/Pawphet-800").launchInDefaultBrowser(); });
-        makeButton ("Releases", { x + 300, y + 300, 100, 28 }, [] { juce::URL ("https://github.com/SpeakingColors/Pawphet-800/releases").launchInDefaultBrowser(); });
+        makeButton (studio87link::buttonText(), { x + 150, y + 300, 230, 28 }, [this] { note.setVisible (! studio87link::openUpdater ("Pawphet-800", false)); })->setTooltip (studio87link::tipText());
+        makeButton (studio87link::githubButtonText(), { x + 390, y + 300, 140, 28 }, [] { studio87link::openGitHub ("Pawphet-800"); })->setTooltip (studio87link::githubTipText());
+        note.setText (studio87link::fallbackNote(), juce::dontSendNotification); note.setColour (juce::Label::textColourId, col::ice); note.setFont (juce::FontOptions (11.f)); note.setBounds (x, y + 334, 580, 32); addChildComponent (note);
+        if (proc.showTips) bubbles = std::make_unique<juce::TooltipWindow> (this, 1000);
         makeButton ("CLOSE", { panel.getRight() - 100, panel.getBottom() - 44, 80, 28 }, [this] { if (onClose) onClose(); });
     }
     void paint (juce::Graphics& g) override
@@ -264,11 +267,12 @@ public:
         g.drawText ("MASTER TUNE", x, y + 54, 160, 14, juce::Justification::left, false); g.drawText ("VELOCITY SENSITIVITY", x, y + 94, 170, 14, juce::Justification::left, false);
         g.drawText ("TEMPO (STANDALONE)", x, y + 134, 170, 14, juce::Justification::left, false);
         g.setColour (col::ice.withAlpha (.65f)); g.setFont (juce::FontOptions (11.f));
-        g.drawFittedText ("In a DAW the tempo comes from the host. Polyphony and quality (ECO or HQ) are set on the main screen.", x, y + 210, 560, 40, juce::Justification::topLeft, 2);
+        g.drawFittedText ("In a DAW the tempo comes from the host. Polyphony and quality (ECO or HQ) are set on the main screen.", x, y + 238, 560, 18, juce::Justification::topLeft, 1);
         g.drawText (juce::String ("Pawphet-800 version ") + JucePlugin_VersionString + ". Free and open source. This plugin never connects to the internet.", x, y + 262, 580, 16, juce::Justification::left, false);
     }
 private:
-    PawphetProcessor& proc; std::function<void()> onChanged; juce::Slider tune, vel, bpm; juce::ToggleButton tips, eqc;
+    PawphetProcessor& proc; std::function<void()> onChanged; juce::Slider tune, vel, bpm; juce::ToggleButton tips, eqc; juce::Label note;   // note: shown when no Gear Updater was found and the GitHub page was opened instead
+    std::unique_ptr<juce::TooltipWindow> bubbles;   // hover bubbles of this dialog (the editor hides its own while a dialog is open)
     juce::SliderParameterAttachment tuneAtt, velAtt;
 };
 }

@@ -22,6 +22,12 @@ This is a test build. The sound was measured offline and compared with a referen
 - Poly Mod: raise FILT ENV and turn on FREQ A for sync sweeps and zaps. For FM bells raise FM FROM B and set Osc B to an exact interval (+12, +19, +24 st); FM ENV makes the FM fade with the filter envelope. EXPO FM switches to the classic analog FM, which also pulls the pitch.
 - Presets are small text files, so you can back them up or share them: see the folder on the Install page.
 
+# About and updates
+- Settings (the gear button) has two buttons for updates and the source code.
+- Open Studio 87 Gear Updater: opens Studio 87 Gear Updater to check this plugin for updates. Nothing is sent anywhere. If it is not installed, the GitHub page opens instead and a one-line note tells you so.
+- Open on GitHub: opens this plugin's home page on GitHub in your browser. Nothing is sent by the plugin.
+- Get Studio 87 Gear Updater from github.com/SpeakingColors/gearupdater/releases.
+
 # Under the hood
 - Oscillators are band-limited (PolyBLEP) and the engine runs at 2x or 4x oversampling with a Kaiser FIR decimation filter.
 - The filter is a four pole 24 dB per octave zero delay feedback ladder.
