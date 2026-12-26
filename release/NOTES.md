@@ -1,5 +1,7 @@
 **Test build.** Pawphet-800 is a free and open source polyphonic analog style synth (VST3 plus standalone app) from Studio 87. It has not been tuned by ear yet and the installers have not been tried on real machines, so please report anything odd.
 
+**New in 0.1.7:** on Linux there is now one file to double click, `linux/Pawphet-800-Setup`. It installs the plugin, the app and the manual, also for DAWs from Flathub, without a password. No sound changes.
+
 What is in the zip:
 - Windows: `Pawphet-800-Setup.exe` (installs the VST3 and the standalone app, with an uninstaller)
 - macOS: `Pawphet-800-macOS.pkg` (VST3, standalone app and an "Uninstall Pawphet-800" app)
